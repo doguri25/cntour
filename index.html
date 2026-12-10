@@ -259,6 +259,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 const LITE=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<600;
 if(LITE) document.documentElement.classList.add('lite');
+const LOWMEM=(navigator.deviceMemory||8)<=3||/[?&]lowmem\b/.test(location.search);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,LITE?1.25:1.5));
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
@@ -272,7 +273,7 @@ addEventListener('resize',resize); resize();
 const hemi=new THREE.HemisphereLight(0xffffff,0xe6d8b8,1.25); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0d8,2.7);
 sun.position.set(800,634,806); sun.target.position.set(972,0,495);
-sun.castShadow=true; {const ms=Math.min(LITE?2048:4096,renderer.capabilities.maxTextureSize); sun.shadow.mapSize.set(ms,ms);}
+sun.castShadow=true; {const ms=Math.min(LOWMEM?1024:LITE?2048:4096,renderer.capabilities.maxTextureSize); sun.shadow.mapSize.set(ms,ms);}
 const sc=sun.shadow.camera; sc.left=-1340;sc.right=1340;sc.top=900;sc.bottom=-900;sc.near=20;sc.far=2900;
 sun.shadow.bias=-0.0008; sun.shadow.normalBias=0.6;
 scene.add(sun,sun.target);
@@ -1940,6 +1941,7 @@ for(const arr of bucket(studs,s=>s[0],s=>s[2]).values()){
   const im=new THREE.InstancedMesh(sg,studMat,arr.length);
   arr.forEach((s,i)=>{ m4.makeTranslation(s[0],s[1],s[2]); im.setMatrixAt(i,m4); im.setColorAt(i,col.setHex(s[3])); });
   im.receiveShadow=true; im.computeBoundingSphere(); scene.add(im); studMeshes.push(im); }
+if(!/[?&]dbg\b/.test(location.search)) studs.length=0;
 const table=new THREE.Mesh(new THREE.PlaneGeometry(40000,40000),new THREE.MeshStandardMaterial({color:0xf4ecdc,roughness:.9}));
 table.rotation.x=-Math.PI/2; table.position.y=-3; table.receiveShadow=true; scene.add(table);
 
@@ -2350,7 +2352,7 @@ skyDome.frustumCulled=false; skyDome.renderOrder=10; scene.add(skyDome);   // af
 // post-processing: scene -> bloom -> grade -> output (tone mapping). Devices without half-float buffers draw directly.
 let post=null;
 try{ if(renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float')){
-  const rt=new THREE.WebGLRenderTarget(2,2,{type:THREE.HalfFloatType,samples:LITE?2:4});
+  const rt=new THREE.WebGLRenderTarget(2,2,{type:THREE.HalfFloatType,samples:LOWMEM?0:LITE?2:4});
   const composer=new EffectComposer(renderer,rt); composer.addPass(new RenderPass(scene,camera));
   const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.1,.4,1.7);
   const bsz=bloom.setSize.bind(bloom); bloom.setSize=(w,h)=>{ const k=Math.min(1,1920/Math.max(1,w)); bsz(Math.round(w*k),Math.round(h*k)); };
@@ -2364,14 +2366,14 @@ try{ if(renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffe
   post={composer,bloom,grade:grade.uniforms,rp:composer.passes[0]}; skyU.uLin.value=1;
 } }catch(e){ post=null; skyU.uLin.value=0; }
 // automatic quality: resolution first (100% -> 83% -> 67% -> 53% -> 43%), bloom off at the lowest two steps
-const QL=[1.5,1.25,1.0,.8,.65]; let qLv=LITE?1:0,qAcc=0,qN=0,qHold=0,qPen=8,qUp=9;
+const QL=[1.5,1.25,1.0,.8,.65]; const qMin=LOWMEM?2:0; let qLv=LOWMEM?2:LITE?1:0,qAcc=0,qN=0,qHold=0,qPen=8,qUp=9;
 { const d=window.devicePixelRatio||1; while(qLv<2&&QL[qLv+1]>=d) qLv++; }   // steps above the screen's own pixel ratio change nothing: start below them
 function applyQ(){ const pr=Math.min(window.devicePixelRatio||1,QL[qLv]); renderer.setPixelRatio(pr); const w=innerWidth,h=innerHeight; renderer.setSize(w,h);
   if(post){ post.composer.setPixelRatio(pr); post.composer.setSize(w,h); post.grade.uAspect.value=w/Math.max(1,h); post.bloom.enabled=qLv<3; } }
 applyQ(); addEventListener('resize',applyQ);
 function autoQ(raw){ qAcc+=Math.min(raw,.1); qN++; if(qN<45) return; const avg=qAcc/qN; qAcc=0; qN=0; if(!started||document.hidden) return; qUp++;   // one long stall (tab hidden, a bake) counts as a single slow frame
   if(avg>1/26&&qLv<QL.length-1){ qPen=qUp<4?Math.min(qPen*2,512):8; qLv++; qHold=qPen; applyQ(); }   // dropping right after a step up: wait twice as long before trying that step again
-  else if(avg<1/52&&qLv>0&&(qLv>2||QL[qLv]<(window.devicePixelRatio||1))){ if(--qHold<=0){ qLv--; qHold=12; qUp=0; applyQ(); } } }
+  else if(avg<1/52&&qLv>qMin&&(qLv>2||QL[qLv]<(window.devicePixelRatio||1))){ if(--qHold<=0){ qLv--; qHold=12; qUp=0; applyQ(); } } }
 // sky reflections on the plastic: the dome baked into a blurred cube map whenever time or weather changes
 let envDirty=.2, envRT=null; const pmrem=new THREE.PMREMGenerator(renderer), envScene=new THREE.Scene(); envScene.add(new THREE.Mesh(skyDome.geometry,skyDome.material));
 function bakeEnv(){ try{ const lin=skyU.uLin.value; skyU.uLin.value=1; const rt=pmrem.fromScene(envScene,0,.1,1000); skyU.uLin.value=lin; scene.environment=rt.texture; scene.environmentIntensity=.5; if(envRT) envRT.dispose(); envRT=rt; }catch(e){} }
