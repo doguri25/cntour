@@ -15,6 +15,7 @@ export async function sendScore(rec){
   const r=await fetch(`${DOCS}:commit?key=${FB.apiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!r.ok){ let dup=false; if(r.status===409&&rec.id){ try{ dup=(await r.json()).error.status==='ALREADY_EXISTS'; }catch(e){} } if(!dup) throw new Error('save '+r.status); }
   return id; }
+export function rankOf(rows){ const out=[]; rows.forEach((r,i)=>{ const q=rows[i-1]; out.push(q&&q.score===r.score&&q.time===r.time?out[i-1]:i+1); }); return out; }
 export async function loadScores(room){
   const q={structuredQuery:{from:[{collectionId:'scores'}],where:{fieldFilter:{field:{fieldPath:'room'},op:'EQUAL',value:{stringValue:room}}},limit:300}};
   const r=await fetch(`${DOCS}:runQuery?key=${FB.apiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q)});
@@ -24,7 +25,7 @@ export async function loadScores(room){
   return rows.sort((a,b)=>b.score-a.score||a.time-b.time); }
 export const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 export const MODES={m:'미션 탐방',t:'도장 모으기',h:'보물찾기'};
-export const EXTRAS=[['n','동시접속','친구들 캐릭터가 한 지도에 함께 보이고 서로 밀립니다'],['o','인사','손 흔들기·박수·여기야 세 가지'],['f','깃발 꽂기','퀴즈를 반에서 처음 맞히면 깃발이 꽂히고 50점'],['c','함께 여는 상자','두 명이 같이 서야 열리고 둘 다 150점'],['g','반 전체 목표','반 도장 수를 함께 채우기'],['p','특산물 줍기','길에 떨어진 특산물 하나에 10점'],['t','칭호','많이 찾은 종류에 따라 이름 위에 칭호'],['d','마지막 1분 두 배','끝나기 1분 전부터 점수 두 배'],['e','깜짝 임무','중간에 한 종류가 3분 동안 두 배'],['r','복습 퀴즈','끝난 뒤 다녀온 곳에서 세 문제, 하나에 50점'],['w','넓은 판','장소 사이를 두 배로 벌린 지도 (25명 안팎이 함께할 때)']];
+export const EXTRAS=[['n','동시접속','친구들 캐릭터가 한 지도에 함께 보이고 서로 밀립니다'],['o','인사','손 흔들기·박수·여기야 세 가지 (동시접속을 켜야 나옵니다)'],['f','깃발 꽂기','퀴즈를 반에서 처음 맞히면 깃발이 꽂히고 50점'],['c','함께 여는 상자','두 명이 같이 서야 열리고 둘 다 150점 (동시접속을 켜야 나옵니다)'],['g','반 전체 목표','반 도장 수를 함께 채우기'],['p','특산물 줍기','길에 떨어진 특산물 하나에 10점'],['t','칭호','많이 찾은 종류에 따라 이름 위에 칭호'],['d','마지막 1분 두 배','끝나기 1분 전부터 점수 두 배'],['e','깜짝 임무','6분마다 한 종류가 3분 동안 두 배'],['r','복습 퀴즈','끝난 뒤 다녀온 곳에서 세 문제, 하나에 50점'],['w','넓은 판','장소 사이를 두 배로 벌린 지도 (25명 안팎이 함께할 때)']];
 export const REGIONS=['홍성군','예산군','보령시','청양군','서산시','당진시','태안군','아산시','천안시','공주시','계룡시','논산시','부여군','서천군','금산군'];
 
 // ---------- what kind of place it is (from the picture rules): 자연 · 문화유산 · 생활
@@ -212,13 +213,15 @@ export function init(api){
     for(let i=0;i<TITLES.length;i++) if(v[TITLES[i][0]]&&!(st.tset||(st.tset=new Set())).has(i)){ st.tset.add(i); st.title=i; say(`칭호를 얻었어요: ${TITLES[i][1]}`); myLab(); push(true); } }
 
   // ---------- friends on the same map
-  const others=new Map(), v3=new THREE.Vector3(); let lastSend=0, lastKey='', sending=false, emo=0, emoT=0;
+  const others=new Map(), v3=new THREE.Vector3(); let lastSend=0, lastKey='', lastMeta='', lastFull=0, fullOnly=false, sending=false, emo=0, emoT=0;
   const mine=el('div',{className:'av'}); api.lbBox.appendChild(mine); mine.style.display='none';
   function labFill(e,name,ti,em){ e.textContent=''; if(em){ const b=el('em',{textContent:['','👋','👏','여기야!'][em]}); if(em===3) b.className='txt'; e.appendChild(b); } if(ti>=0&&TITLES[ti]) e.appendChild(el('small',{textContent:TITLES[ti][1]})); e.appendChild(el('span',{textContent:name})); }
   const myLab=()=>labFill(mine,st.name,st.title,performance.now()<emoT?emo:0);
   function push(force){ if(!net||!st.name||!st.joined) return; const now=performance.now(), k=`${P.x.toFixed(1)}_${P.z.toFixed(1)}_${P.y.toFixed(1)}_${P.face.toFixed(1)}`; if(sending&&now-lastSend>3000) sending=false;   // a request that never came back must not stop the reports
-    if(!force&&(sending||now-lastSend<280||((!NET||k===lastKey)&&now-lastSend<4000))) return;
-    lastSend=now; lastKey=k; sending=true; net.patch('p/'+me,{x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.y.toFixed(2),f:+P.face.toFixed(2),n:st.name,c:st.ch,t:st.title,e:now<emoT?emo:0,ts:Date.now()}).catch(()=>{}).finally(()=>sending=false); }
+    if(!force&&(sending||now-lastSend<360||((!NET||k===lastKey)&&now-lastSend<4000))) return;
+    const em=now<emoT?emo:0, meta=`${st.name}|${st.ch}|${st.title}|${em}`, body={x:+P.x.toFixed(1),z:+P.z.toFixed(1),y:+P.y.toFixed(1),f:+P.face.toFixed(1),ts:Date.now()};
+    if(fullOnly||meta!==lastMeta||now-lastFull>20000){ body.n=st.name; body.c=st.ch; body.t=st.title; body.e=em; lastFull=now; }
+    const sent=meta; lastSend=now; lastKey=k; sending=true; net.patch('p/'+me,body).then(r=>{ if(r&&r.ok===false){ if(!('n' in body)) fullOnly=true; return; } if('n' in body) lastMeta=sent; }).catch(()=>{}).finally(()=>sending=false); }
   const gone=new Map();
   function prune(ps){ const now=performance.now(); for(const [id,o] of others) if(!ps[id]||now-o.seen>15000){ if(ps[id]) gone.set(id,o.ts); api.scene.remove(o.m); o.e.remove(); others.delete(id); }
     for(const id of gone.keys()) if(!ps[id]) gone.delete(id); }
@@ -288,9 +291,9 @@ export function init(api){
     es.appendChild(box); end.style.display='flex'; }
   function done(){ st.final=score(); showEnd(); upload(); }
   async function upload(){ if(st.sent||st.sending) return; st.sending=true; try{ st.id=await sendScore({id:uid,room,mode:`${gs}${lv}${regs.join(',')}`.slice(0,40),name:st.name||'이름없음',score:st.final,time:st.time,done:Math.min(600,st.doneN)}); st.sent=true; }catch(e){ st.fail=true; } st.sending=false; if(end.style.display==='flex'&&!st.jopen) showEnd(); }
-  function ranks(rows,meId){ const ol=el('ol',{className:'grank'}); rows.slice(0,30).forEach((r,i)=>{ const li=el('li'); if(r.id===meId) li.className='me'; li.append(el('em',{textContent:i+1}),el('span',{textContent:r.name}),el('b',{textContent:r.score+'점'}),el('small',{textContent:clock(r.time)})); ol.appendChild(li); }); return ol; }
+  function ranks(rows,meId){ const ol=el('ol',{className:'grank'}), rk=rankOf(rows), mi=rows.findIndex(r=>r.id===meId); rows.forEach((r,i)=>{ if(i>=30&&i!==mi) return; const li=el('li'); if(r.id===meId) li.className='me'; li.append(el('em',{textContent:rk[i]}),el('span',{textContent:r.name}),el('b',{textContent:r.score+'점'}),el('small',{textContent:clock(r.time)})); ol.appendChild(li); }); return ol; }
   async function board(box,meId){ box.textContent=''; box.appendChild(el('p',{className:'gmsg',textContent:'순위를 불러오는 중…'}));
-    try{ const rows=await loadScores(room); box.textContent=''; if(!rows.length) box.appendChild(el('p',{className:'gmsg',textContent:'아직 올라온 기록이 없어요.'})); else { const i=rows.findIndex(r=>r.id===meId); if(i>=0) box.appendChild(el('p',{className:'gmsg',textContent:`우리 반 ${rows.length}팀 가운데 ${i+1}등이에요.`})); box.appendChild(ranks(rows,meId)); } }
+    try{ const rows=await loadScores(room); box.textContent=''; if(!rows.length) box.appendChild(el('p',{className:'gmsg',textContent:'아직 올라온 기록이 없어요.'})); else { const i=rows.findIndex(r=>r.id===meId); if(i>=0) box.appendChild(el('p',{className:'gmsg',textContent:`우리 반 ${rows.length}팀 가운데 ${rankOf(rows)[i]}등이에요.`})); box.appendChild(ranks(rows,meId)); } }
     catch(e){ box.textContent=''; box.appendChild(el('p',{className:'gmsg',textContent:'순위를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'})); } }
   function journal(){ st.jopen=true; es.textContent=''; es.append(el('h1',{textContent:'탐방 일지'}),el('p',{className:'sub',textContent:`${st.name} · ${area} · 다녀온 곳 ${st.got.length}곳`}));
     const ul=el('ul',{className:'gj'}); for(const p of st.got){ const li=el('li'); li.append(el('small',{textContent:`${p.c} · ${GNAME[grp(p)]}`}),el('b',{textContent:p.n}),document.createTextNode(p.d)); ul.appendChild(li); } if(!st.got.length) ul.appendChild(el('li',{textContent:'아직 도장을 받은 곳이 없어요.'})); es.appendChild(ul);
