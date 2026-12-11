@@ -28,7 +28,7 @@ export async function loadScores(room){
   return rows.sort((a,b)=>b.score-a.score||a.time-b.time); }
 export const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 export const MODES={m:'미션 탐방',t:'도장 모으기',h:'보물찾기'};
-export const EXTRAS=[['n','동시접속','친구들 캐릭터가 한 지도에 함께 보이고 서로 밀립니다'],['o','인사','손 흔들기·박수·여기야 세 가지 (동시접속을 켜야 나옵니다)'],['f','깃발 꽂기','퀴즈를 반에서 처음 맞히면 깃발이 꽂히고 50점'],['c','함께 여는 상자','두 명이 같이 서야 열리고 둘 다 150점 (동시접속을 켜야 나옵니다)'],['g','반 전체 목표','반 도장 수를 함께 채우기'],['p','특산물 줍기','길에 떨어진 특산물 하나에 10점'],['t','칭호','많이 찾은 종류에 따라 이름 위에 칭호'],['d','마지막 1분 두 배','끝나기 1분 전부터 점수 두 배'],['e','깜짝 임무','6분마다 한 종류가 3분 동안 두 배'],['s','실시간 순위','총점 순위가 캐릭터 이름 위와 화면 위에 바로 보입니다 (수업 중에도 켜고 끌 수 있습니다)'],['r','복습 퀴즈','끝난 뒤 다녀온 곳에서 세 문제, 하나에 50점'],['w','넓은 판','장소 사이를 두 배로 벌린 지도 (25명 안팎이 함께할 때)']];
+export const EXTRAS=[['n','동시접속','친구들 캐릭터가 한 지도에 함께 보이고 서로 밀립니다'],['o','인사','손 흔들기·박수·여기야 세 가지 (동시접속을 켜야 나옵니다)'],['f','깃발 꽂기','퀴즈를 반에서 처음 맞히면 깃발이 꽂히고 50점'],['c','함께 여는 상자','두 명이 같이 서야 열리고 둘 다 150점 (동시접속을 켜야 나옵니다)'],['g','반 전체 목표','반 도장 수를 함께 채우기'],['p','특산물 줍기','길에 떨어진 특산물 하나에 10점'],['t','칭호','많이 찾은 종류에 따라 이름 위에 칭호'],['d','마지막 1분 두 배','끝나기 1분 전부터 점수 두 배'],['e','깜짝 임무','6분마다 한 종류가 3분 동안 두 배'],['s','실시간 순위','총점 1·2·3등만 캐릭터 이름 위와 화면 위에 바로 보입니다 (수업 중에도 켜고 끌 수 있습니다)'],['r','복습 퀴즈','끝난 뒤 다녀온 곳에서 세 문제, 하나에 50점'],['w','넓은 판','장소 사이를 두 배로 벌린 지도 (25명 안팎이 함께할 때)']];
 export const REGIONS=['홍성군','예산군','보령시','청양군','서산시','당진시','태안군','아산시','천안시','공주시','계룡시','논산시','부여군','서천군','금산군'];
 
 // ---------- what kind of place it is (from the picture rules): 자연 · 문화유산 · 생활
@@ -201,7 +201,7 @@ export function init(api){
 
   const parts=()=>[M&&['미션',`${mDone()}/${missions.length}`],H&&['보물',`${hi}/${hunt.length}`],T&&['도장',st.stamps+'개']].filter(Boolean);
   function drawBar(){ bt.textContent=clock(st.left); bt.className=st.left<=60&&st.on?'hot':''; if(st.over) return;
-    bs.textContent=''; parts().forEach(([k,v],i)=>{ if(i) bs.append(' · '); bs.append(k+' ',el('b',{textContent:v.replace(/\/.*|개/,'')}),v.includes('/')?' / '+v.split('/')[1]:'개'); }); bs.append(' · ',el('b',{textContent:st.pts}),'점'); if(rkOn()&&net){ rankNow(); bs.append(' · 지금 ',el('b',{textContent:rkMe}),`등 / ${rkN}팀`); } }
+    bs.textContent=''; parts().forEach(([k,v],i)=>{ if(i) bs.append(' · '); bs.append(k+' ',el('b',{textContent:v.replace(/\/.*|개/,'')}),v.includes('/')?' / '+v.split('/')[1]:'개'); }); bs.append(' · ',el('b',{textContent:st.pts}),'점'); if(rkOn()&&net){ rankNow(); if(rkMe<=3) bs.append(' · 지금 ',el('b',{textContent:rkMe}),'등'); } }
   const subLine=()=>`${area} · 남은 시간 ${clock(st.left)} · ${score()}점`;
   function drawPanel(){ ps.textContent=''; ps.append(el('h1',{textContent:title}),el('p',{className:'sub',textContent:subLine()}));
     if(H){ const p=hunt[hi]; ps.appendChild(el('h3',{textContent:p?`${hi+1}번째 보물 단서`:'보물을 모두 찾았어요'}));
@@ -236,7 +236,7 @@ export function init(api){
       if(!o){ if(gone.has(id)&&gone.get(id)===r.ts) continue;
         gone.delete(id); o={m:api.makeAvatar(r.c||0),e:el('div',{className:'av'}),x:r.x,z:r.z,y:+r.y||0,f:+r.f||0,ts:0,seen:now,c:r.c}; api.scene.add(o.m); api.lbBox.appendChild(o.e); others.set(id,o); o.m.position.set(r.x,+r.y||0,r.z); }
       if(r.ts!==o.ts){ o.ts=r.ts; o.seen=now; } o.tx=r.x; o.tz=r.z; o.ty=+r.y||0; o.tf=+r.f||0;
-      const rk=rkOn()?rkMap.get(id)||0:0, key=`${r.n}|${r.t}|${r.e}|${rk}`; if(key!==o.key){ o.key=key; labFill(o.e,String(r.n||'').slice(0,6),r.t,r.e,rk); } }
+      const rk0=rkOn()?rkMap.get(id)||0:0, rk=rk0<=3?rk0:0, key=`${r.n}|${r.t}|${r.e}|${rk}`; if(key!==o.key){ o.key=key; labFill(o.e,String(r.n||'').slice(0,6),r.t,r.e,rk); } }
     prune(ps);
     if(d.t0&&!roomT0) roomT0=d.t0;
     flagsSync(d.flags||{}); chestSync(d.chests||{}); goalSync(d.s||{}); ctlSync(d.ctl||{}); }
@@ -350,7 +350,7 @@ export function init(api){
       if(st.got.length+st.miss.length>=play.length||(!T&&allDone())) setTimeout(()=>finish('all'),2600); drawBar(); return;
       st.lock=performance.now()+10000;
       const tick=()=>{ const n=Math.ceil((st.lock-performance.now())/1000); if(n<=0){ if(qm.className==='no') qm.textContent='다시 골라 보세요.'; return; } if(qm.className==='no') qm.textContent=`아쉬워요. ${n}초 뒤에 다시 고를 수 있어요.`; setTimeout(tick,500); }; tick(); },
-    get pin(){ return st.on&&rkOn()&&net&&rkMe?rkMe+'등':''; },
+    get pin(){ return st.on&&rkOn()&&net&&rkMe&&rkMe<=3?rkMe+'등':''; },
     canGo:c=>lv===4?c!=='대전광역시':regs.includes(c),
     locked(qm){ const n=Math.ceil(((st.lock||0)-performance.now())/1000); if(!st.on||n<=0) return false; qm.className='no'; qm.textContent=`${n}초 뒤에 다시 고를 수 있어요.`; return true; },
     // every frame while walking: friends glide to where they were last reported, bodies push apart, things nearby are checked
