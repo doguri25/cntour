@@ -53,6 +53,7 @@ body.show header,body.show .set{display:none}body.show main{grid-template-column
   <input id="link" readonly aria-label="게임 주소"><button class="btn line" id="copy">주소 복사</button><button class="btn line" id="big">순위표 크게 보기</button></div>
   <h2 style="margin-top:22px">수업 신호</h2><p class="note" id="conn" style="margin:0 0 10px">QR을 만들면 접속한 학생 수가 여기에 나옵니다.</p>
   <button class="btn line" id="pause" disabled>모두 멈춤</button>
+  <button class="btn line" id="rk" style="margin-top:10px" disabled>실시간 순위 보이기</button>
   <div style="display:flex;gap:8px;margin-top:10px"><select id="gc" aria-label="모일 시·군" style="flex:1;border:1.5px solid var(--line);border-radius:999px;padding:0 14px;font:inherit;font-size:14.5px;background:#fff"></select><button class="btn line" id="gather" style="margin:0;flex:1" disabled>여기로 모여라</button></div></section>
 <section class="card wide"><h2>우리 반 순위표</h2><p id="st">QR을 만들면 그 게임의 기록이 여기에 모입니다.</p><ol id="rank"></ol></section>
 </main>
@@ -87,10 +88,13 @@ function conn(){ if(!live) return; const d=lastD, now=Date.now(); let n=0; for(c
   const tot=Object.values(d.s||{}).reduce((a,b)=>a+(+b||0),0); $('conn').textContent=`지금 ${n}명이 접속해 있습니다. 반 전체 도장은 ${tot}개입니다.`; }
 setInterval(conn,5000);
 function signals(list){ if(live) live.close();
-  seen.clear(); lastD={}; fsRows=[]; cache={}; try{ cache=JSON.parse(localStorage.getItem('cntour-live-'+room))||{}; }catch(e){ cache={}; } live=roomApi(room); paused=false; $('pause').textContent='모두 멈춤'; $('pause').disabled=$('gather').disabled=false; $('gc').textContent=''; for(const n of list){ const o=document.createElement('option'); o.textContent=n; $('gc').appendChild(o); }
-  const r=live; r.on(d=>{ if(r!==live) return; lastD=d; conn(); keep(); draw(); if(d.ctl&&!!d.ctl.pause!==paused){ paused=!!d.ctl.pause; $('pause').textContent=paused?'다시 시작':'모두 멈춤'; } }); }
+  seen.clear(); lastD={}; fsRows=[]; cache={}; try{ cache=JSON.parse(localStorage.getItem('cntour-live-'+room))||{}; }catch(e){ cache={}; } live=roomApi(room); paused=false; $('pause').textContent='모두 멈춤'; $('pause').disabled=$('gather').disabled=$('rk').disabled=false; rkS=''; rkDraw(); $('gc').textContent=''; for(const n of list){ const o=document.createElement('option'); o.textContent=n; $('gc').appendChild(o); }
+  const r=live; r.on(d=>{ if(r!==live) return; lastD=d; conn(); keep(); draw(); { const g=String(d.ctl&&d.ctl.gc||'').split('#'); if((g[1]||'')!==rkS&&g[1]){ rkS=g[1]; rkDraw(); } } if(d.ctl&&!!d.ctl.pause!==paused){ paused=!!d.ctl.pause; $('pause').textContent=paused?'다시 시작':'모두 멈춤'; } }); }
 $('pause').onclick=async()=>{ if(!live) return; const want=!paused; try{ const r=await live.patch('ctl',{pause:want}); if(!r.ok) throw 0; paused=want; $('pause').textContent=paused?'다시 시작':'모두 멈춤'; }catch(e){ $('conn').textContent='신호를 보내지 못했습니다. 인터넷 연결을 확인해 주세요.'; } };
-$('gather').onclick=async()=>{ if(!live) return; try{ const r=await live.patch('ctl',{gt:Date.now(),gc:$('gc').value}); if(!r.ok) throw 0; $('gather').textContent='불렀습니다'; setTimeout(()=>$('gather').textContent='여기로 모여라',1500); }catch(e){ $('conn').textContent='신호를 보내지 못했습니다. 인터넷 연결을 확인해 주세요.'; } };
+$('gather').onclick=async()=>{ if(!live) return; try{ const r=await live.patch('ctl',{gt:Date.now(),gc:$('gc').value+(rkS?'#'+rkS:'')}); if(!r.ok) throw 0; $('gather').textContent='불렀습니다'; setTimeout(()=>$('gather').textContent='여기로 모여라',1500); }catch(e){ $('conn').textContent='신호를 보내지 못했습니다. 인터넷 연결을 확인해 주세요.'; } };
+let rkS=''; const rkIs=()=>rkS==='1'||(rkS!=='0'&&pick.x.includes('s'));
+function rkDraw(){ $('rk').textContent=rkIs()?'실시간 순위 숨기기':'실시간 순위 보이기'; }
+$('rk').onclick=async()=>{ if(!live) return; const want=rkIs()?'0':'1', cur=String(lastD.ctl&&lastD.ctl.gc||'').split('#')[0]; try{ const r=await live.patch('ctl',{gc:cur+'#'+want}); if(!r.ok) throw 0; rkS=want; rkDraw(); }catch(e){ $('conn').textContent='신호를 보내지 못했습니다. 인터넷 연결을 확인해 주세요.'; } };
 $('make').onclick=make;
 $('copy').onclick=async()=>{ if(!$('link').value) return; try{ await navigator.clipboard.writeText($('link').value); $('copy').textContent='복사했습니다'; }catch(e){ $('link').select(); } setTimeout(()=>$('copy').textContent='주소 복사',1500); };
 $('big').onclick=()=>{ const on=document.body.classList.toggle('show'); $('big').textContent=on?'설정으로 돌아가기':'순위표 크게 보기'; };

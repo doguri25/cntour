@@ -51,6 +51,7 @@ button{font-family:inherit;color:inherit}
 .lb:before{content:"";width:7px;height:7px;border-radius:50%;background:#f29900;flex:none}
 .lb:after{content:"";position:absolute;left:50%;bottom:-4px;margin-left:-4px;width:8px;height:8px;background:inherit;transform:rotate(45deg);border-radius:1px}
 .lb.x{background:#eceff1;color:#78909c}.lb.v{background:var(--p);color:#fff}.lb.v:before{content:"✓";background:none;width:auto;height:auto;font-size:11px;line-height:1}
+.mepin.rk{width:auto;height:auto;border-radius:999px;padding:3px 10px;background:#1a73e8;white-space:nowrap}
 .mepin{position:absolute;left:0;top:0;pointer-events:none;background:#d93025;color:#fff;font-size:13px;font-weight:900;border-radius:50% 50% 50% 0;width:30px;height:30px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.35);border:2px solid #fff;z-index:2;will-change:transform}
 .lb.tag{pointer-events:none;background:rgba(26,115,232,.92);color:#fff}.lb.tag:before{display:none}
 .lb.big{font-size:14px;padding:7px 14px;background:rgba(31,36,48,.9);color:#fff;font-weight:900;letter-spacing:.02em}.lb.big:before{display:none}
@@ -2457,7 +2458,7 @@ function tick(){
   // places
   let near=null,nd=1e9; const wide=cam.dist>230, sv=cam.dist<170;
   // zoomed out, a pin shows where the explorer is
-  if(wide&&started){ v3.set(P.x,P.y+2,P.z).project(camera); mePin.style.display=''; mePin.style.transform=`translate(${((v3.x+1)/2*innerWidth).toFixed(1)}px,${((1-v3.y)/2*innerHeight).toFixed(1)}px) translate(-50%,-100%)`; } else if(mePin.style.display!=='none') mePin.style.display='none';
+  const pinT=GAME&&GAME.pin||''; if((wide||pinT)&&started){ const pt=pinT||'나'; if(mePin.textContent!==pt){ mePin.textContent=pt; mePin.classList.toggle('rk',!!pinT); } v3.set(P.x,P.y+(wide?2:5.4),P.z).project(camera); mePin.style.display=''; mePin.style.transform=`translate(${((v3.x+1)/2*innerWidth).toFixed(1)}px,${((1-v3.y)/2*innerHeight).toFixed(1)}px) translate(-50%,-100%)`; } else if(mePin.style.display!=='none') mePin.style.display='none';
   { const vv=cam.dist<700; if(vv!==vehOn){ vehOn=vv; for(const m of LANES) m.o.visible=vv; } }
   for(const m of warm){ m.visible=false; m.frustumCulled=true; } warm.length=0;
   studsOn=sv; studLOD(camera.position);

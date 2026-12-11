@@ -28,7 +28,7 @@ export async function loadScores(room){
   return rows.sort((a,b)=>b.score-a.score||a.time-b.time); }
 export const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 export const MODES={m:'미션 탐방',t:'도장 모으기',h:'보물찾기'};
-export const EXTRAS=[['n','동시접속','친구들 캐릭터가 한 지도에 함께 보이고 서로 밀립니다'],['o','인사','손 흔들기·박수·여기야 세 가지 (동시접속을 켜야 나옵니다)'],['f','깃발 꽂기','퀴즈를 반에서 처음 맞히면 깃발이 꽂히고 50점'],['c','함께 여는 상자','두 명이 같이 서야 열리고 둘 다 150점 (동시접속을 켜야 나옵니다)'],['g','반 전체 목표','반 도장 수를 함께 채우기'],['p','특산물 줍기','길에 떨어진 특산물 하나에 10점'],['t','칭호','많이 찾은 종류에 따라 이름 위에 칭호'],['d','마지막 1분 두 배','끝나기 1분 전부터 점수 두 배'],['e','깜짝 임무','6분마다 한 종류가 3분 동안 두 배'],['r','복습 퀴즈','끝난 뒤 다녀온 곳에서 세 문제, 하나에 50점'],['w','넓은 판','장소 사이를 두 배로 벌린 지도 (25명 안팎이 함께할 때)']];
+export const EXTRAS=[['n','동시접속','친구들 캐릭터가 한 지도에 함께 보이고 서로 밀립니다'],['o','인사','손 흔들기·박수·여기야 세 가지 (동시접속을 켜야 나옵니다)'],['f','깃발 꽂기','퀴즈를 반에서 처음 맞히면 깃발이 꽂히고 50점'],['c','함께 여는 상자','두 명이 같이 서야 열리고 둘 다 150점 (동시접속을 켜야 나옵니다)'],['g','반 전체 목표','반 도장 수를 함께 채우기'],['p','특산물 줍기','길에 떨어진 특산물 하나에 10점'],['t','칭호','많이 찾은 종류에 따라 이름 위에 칭호'],['d','마지막 1분 두 배','끝나기 1분 전부터 점수 두 배'],['e','깜짝 임무','6분마다 한 종류가 3분 동안 두 배'],['s','실시간 순위','총점 순위가 캐릭터 이름 위와 화면 위에 바로 보입니다 (수업 중에도 켜고 끌 수 있습니다)'],['r','복습 퀴즈','끝난 뒤 다녀온 곳에서 세 문제, 하나에 50점'],['w','넓은 판','장소 사이를 두 배로 벌린 지도 (25명 안팎이 함께할 때)']];
 export const REGIONS=['홍성군','예산군','보령시','청양군','서산시','당진시','태안군','아산시','천안시','공주시','계룡시','논산시','부여군','서천군','금산군'];
 
 // ---------- what kind of place it is (from the picture rules): 자연 · 문화유산 · 생활
@@ -82,6 +82,7 @@ const CSS=`
 #gemo button.txt{font-size:11px;font-weight:900;color:var(--p)}
 .av{position:fixed;left:0;top:0;pointer-events:none;text-align:center;font-size:12px;font-weight:700;color:#fff;white-space:nowrap;z-index:1}
 .av span{display:inline-block;background:rgba(31,36,48,.62);border-radius:999px;padding:2px 9px}
+.av span b{color:#cfd8dc;margin-right:5px}.av span b.top{color:#ffd54f}
 .av small{display:block;font-size:10px;color:#ffe08a;font-weight:700;margin-bottom:1px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .av em{display:block;font-style:normal;font-size:22px;margin-bottom:2px}
 .av em.txt{font-size:12px;font-weight:900;color:#1f2430;background:#fff;border-radius:10px;padding:3px 8px;display:inline-block;box-shadow:0 2px 6px rgba(0,0,0,.2)}
@@ -200,7 +201,7 @@ export function init(api){
 
   const parts=()=>[M&&['미션',`${mDone()}/${missions.length}`],H&&['보물',`${hi}/${hunt.length}`],T&&['도장',st.stamps+'개']].filter(Boolean);
   function drawBar(){ bt.textContent=clock(st.left); bt.className=st.left<=60&&st.on?'hot':''; if(st.over) return;
-    bs.textContent=''; parts().forEach(([k,v],i)=>{ if(i) bs.append(' · '); bs.append(k+' ',el('b',{textContent:v.replace(/\/.*|개/,'')}),v.includes('/')?' / '+v.split('/')[1]:'개'); }); bs.append(' · ',el('b',{textContent:st.pts}),'점'); }
+    bs.textContent=''; parts().forEach(([k,v],i)=>{ if(i) bs.append(' · '); bs.append(k+' ',el('b',{textContent:v.replace(/\/.*|개/,'')}),v.includes('/')?' / '+v.split('/')[1]:'개'); }); bs.append(' · ',el('b',{textContent:st.pts}),'점'); if(rkOn()&&net){ rankNow(); bs.append(' · 지금 ',el('b',{textContent:rkMe}),`등 / ${rkN}팀`); } }
   const subLine=()=>`${area} · 남은 시간 ${clock(st.left)} · ${score()}점`;
   function drawPanel(){ ps.textContent=''; ps.append(el('h1',{textContent:title}),el('p',{className:'sub',textContent:subLine()}));
     if(H){ const p=hunt[hi]; ps.appendChild(el('h3',{textContent:p?`${hi+1}번째 보물 단서`:'보물을 모두 찾았어요'}));
@@ -218,22 +219,24 @@ export function init(api){
   // ---------- friends on the same map
   const others=new Map(), v3=new THREE.Vector3(); let lastSend=0, lastKey='', lastMeta='', lastFull=0, fullOnly=false, sending=false, emo=0, emoT=0;
   const mine=el('div',{className:'av'}); api.lbBox.appendChild(mine); mine.style.display='none';
-  function labFill(e,name,ti,em){ e.textContent=''; if(em){ const b=el('em',{textContent:['','👋','👏','여기야!'][em]}); if(em===3) b.className='txt'; e.appendChild(b); } if(ti>=0&&TITLES[ti]) e.appendChild(el('small',{textContent:TITLES[ti][1]})); e.appendChild(el('span',{textContent:name})); }
+  function labFill(e,name,ti,em,rk){ e.textContent=''; if(em){ const b=el('em',{textContent:['','👋','👏','여기야!'][em]}); if(em===3) b.className='txt'; e.appendChild(b); } if(ti>=0&&TITLES[ti]) e.appendChild(el('small',{textContent:TITLES[ti][1]})); const sp=el('span'); if(rk){ const b=el('b',{textContent:rk+'등'}); if(rk<=3) b.className='top'; sp.appendChild(b); } sp.append(name); e.appendChild(sp); }
   const myLab=()=>labFill(mine,st.name,st.title,performance.now()<emoT?emo:0);
   function push(force){ if(!net||!st.name||!st.joined) return; const now=performance.now(), k=`${P.x.toFixed(1)}_${P.z.toFixed(1)}_${P.y.toFixed(1)}_${P.face.toFixed(1)}`; if(sending&&now-lastSend>3000) sending=false;   // a request that never came back must not stop the reports
     if(!force&&(sending||now-lastSend<360||((!NET||k===lastKey)&&now-lastSend<4000))) return;
     const em=now<emoT?emo:0, sc=st.over&&st.final!=null?st.final:score(), fin=st.over&&st.final!=null?1:0, meta=`${st.name}|${st.ch}|${st.title}|${em}|${sc}|${fin}`, body={x:+P.x.toFixed(1),z:+P.z.toFixed(1),y:+P.y.toFixed(1),f:+P.face.toFixed(1),ts:Date.now()};
     if(fullOnly||meta!==lastMeta||now-lastFull>20000){ body.n=st.name; body.c=st.ch; body.t=st.title; body.e=em; body.sc=sc; body.d=st.got.length; body.fin=fin; if(fin) body.tm=st.time; lastFull=now; }
     const sent=meta; lastSend=now; lastKey=k; sending=true; net.patch('p/'+me,body).then(r=>{ if(r&&r.ok===false){ if(!('n' in body)) fullOnly=true; return; } if('n' in body) lastMeta=sent; }).catch(()=>{}).finally(()=>sending=false); }
+  let rkSig='', rkMap=new Map(), rkN=0, rkMe=0; const rkOn=()=>rkSig==='1'||(rkSig!=='0'&&X('s'));
+  function rankNow(){ const ps=(net&&net.data.p)||{}, a=[[me,score()]]; for(const id in ps){ const r=ps[id]; if(id!==me&&r&&typeof r.n==='string'&&Number.isFinite(+r.sc)) a.push([id,+r.sc]); } a.sort((x,y)=>y[1]-x[1]); rkMap=new Map(); a.forEach((v,i)=>rkMap.set(v[0],i&&a[i-1][1]===v[1]?rkMap.get(a[i-1][0]):i+1)); rkN=a.length; rkMe=rkMap.get(me); }
   const gone=new Map();
   function prune(ps){ const now=performance.now(); for(const [id,o] of others) if(!ps[id]||now-o.seen>15000){ if(ps[id]) gone.set(id,o.ts); api.scene.remove(o.m); o.e.remove(); others.delete(id); }
     for(const id of gone.keys()) if(!ps[id]) gone.delete(id); }
-  function sync(d){ const ps=d.p||{}, now=performance.now();
+  function sync(d){ const ps=d.p||{}, now=performance.now(); rankNow();
     if(NET) for(const id in ps){ if(id===me) continue; const r=ps[id]; if(!r||typeof r.x!=='number'||typeof r.z!=='number') continue; let o=others.get(id);
       if(!o){ if(gone.has(id)&&gone.get(id)===r.ts) continue;
         gone.delete(id); o={m:api.makeAvatar(r.c||0),e:el('div',{className:'av'}),x:r.x,z:r.z,y:+r.y||0,f:+r.f||0,ts:0,seen:now,c:r.c}; api.scene.add(o.m); api.lbBox.appendChild(o.e); others.set(id,o); o.m.position.set(r.x,+r.y||0,r.z); }
       if(r.ts!==o.ts){ o.ts=r.ts; o.seen=now; } o.tx=r.x; o.tz=r.z; o.ty=+r.y||0; o.tf=+r.f||0;
-      const key=`${r.n}|${r.t}|${r.e}`; if(key!==o.key){ o.key=key; labFill(o.e,String(r.n||'').slice(0,6),r.t,r.e); } }
+      const rk=rkOn()?rkMap.get(id)||0:0, key=`${r.n}|${r.t}|${r.e}|${rk}`; if(key!==o.key){ o.key=key; labFill(o.e,String(r.n||'').slice(0,6),r.t,r.e,rk); } }
     prune(ps);
     if(d.t0&&!roomT0) roomT0=d.t0;
     flagsSync(d.flags||{}); chestSync(d.chests||{}); goalSync(d.s||{}); ctlSync(d.ctl||{}); }
@@ -264,7 +267,7 @@ export function init(api){
   function confetti(){ const cs=['#ea4335','#fbbc04','#34a853','#4285f4','#ff7fb0']; for(let i=0;i<70;i++){ const c=el('div',{className:'gconf'}); c.style.left=Math.random()*100+'vw'; c.style.background=cs[i%5]; c.style.animationDelay=Math.random()*.9+'s'; document.body.appendChild(c); setTimeout(()=>c.remove(),3800); } }
   // ---------- the teacher's signals
   let gatherSeen=0;
-  function ctlSync(c){ const pz=!!c.pause; if(pz!==api_.frozen){ api_.frozen=pz; frz.style.display=pz?'flex':'none'; if(pz){ st.pauseAt=performance.now(); api.closeQ(); pan.style.display='none'; } else if(st.pauseAt){ st.t0+=performance.now()-st.pauseAt; st.pauseAt=0; } }
+  function ctlSync(c){ const gp=String(c.gc||'').split('#'); c=Object.assign({},c,{gc:gp[0]}); if((gp[1]||'')!==rkSig){ rkSig=gp[1]||''; for(const o of others.values()) o.key=''; if(st.on) drawBar(); } const pz=!!c.pause; if(pz!==api_.frozen){ api_.frozen=pz; frz.style.display=pz?'flex':'none'; if(pz){ st.pauseAt=performance.now(); api.closeQ(); pan.style.display='none'; } else if(st.pauseAt){ st.t0+=performance.now()-st.pauseAt; st.pauseAt=0; } }
     if(!st.ctl0){ st.ctl0=true; gatherSeen=c.gt||0; }   // a call made before this explorer joined is not followed
     if(c.gt&&c.gt!==gatherSeen){ gatherSeen=c.gt; if(st.on&&REGIONS.includes(c.gc)&&(lv===4||regs.includes(c.gc))){ const sp=api.regionSpot(c.gc), a=rndMe()*6.28, r=3+rndMe()*7; api.closeQ(); pan.style.display='none'; api.goTo(c.gc,sp[0]+Math.cos(a)*r,sp[1]+Math.sin(a)*r); say('선생님이 불렀어요. 모두 모여요!'); } } }
   // ---------- pick-ups: what each region is known for
@@ -347,6 +350,7 @@ export function init(api){
       if(st.got.length+st.miss.length>=play.length||(!T&&allDone())) setTimeout(()=>finish('all'),2600); drawBar(); return;
       st.lock=performance.now()+10000;
       const tick=()=>{ const n=Math.ceil((st.lock-performance.now())/1000); if(n<=0){ if(qm.className==='no') qm.textContent='다시 골라 보세요.'; return; } if(qm.className==='no') qm.textContent=`아쉬워요. ${n}초 뒤에 다시 고를 수 있어요.`; setTimeout(tick,500); }; tick(); },
+    get pin(){ return st.on&&rkOn()&&net&&rkMe?rkMe+'등':''; },
     canGo:c=>lv===4?c!=='대전광역시':regs.includes(c),
     locked(qm){ const n=Math.ceil(((st.lock||0)-performance.now())/1000); if(!st.on||n<=0) return false; qm.className='no'; qm.textContent=`${n}초 뒤에 다시 고를 수 있어요.`; return true; },
     // every frame while walking: friends glide to where they were last reported, bodies push apart, things nearby are checked
