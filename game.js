@@ -15,6 +15,9 @@ export async function sendScore(rec){
   const r=await fetch(`${DOCS}:commit?key=${FB.apiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!r.ok){ let dup=false; if(r.status===409&&rec.id){ try{ dup=(await r.json()).error.status==='ALREADY_EXISTS'; }catch(e){} } if(!dup) throw new Error('save '+r.status); }
   return id; }
+export function liveRows(rows,p,cache){ const by=new Map(rows.map(r=>[r.id,r])), live=Object.assign({},cache||{},p||{});
+  for(const id in live){ const o=live[id], fid=id+id.slice(0,5); if(by.has(fid)||!o||typeof o.n!=='string'||!Number.isFinite(+o.sc)) continue; by.set(fid,{id:fid,name:o.n.trim().slice(0,12)||'이름없음',score:Math.round(+o.sc),time:o.fin?Math.max(0,Math.round(+o.tm)||0):1e9,done:+o.d||0,live:!o.fin}); }
+  return [...by.values()].sort((a,b)=>b.score-a.score||a.time-b.time); }
 export function rankOf(rows){ const out=[]; rows.forEach((r,i)=>{ const q=rows[i-1]; out.push(q&&q.score===r.score&&q.time===r.time?out[i-1]:i+1); }); return out; }
 export async function loadScores(room){
   const q={structuredQuery:{from:[{collectionId:'scores'}],where:{fieldFilter:{field:{fieldPath:'room'},op:'EQUAL',value:{stringValue:room}}},limit:300}};
@@ -128,7 +131,7 @@ export function init(api){
   document.head.appendChild(el('style',{textContent:CSS}));
   const SK='cntour-game'+location.search; let sv=null; try{ sv=JSON.parse(sessionStorage.getItem(SK)); if(!sv||!/^[a-z0-9]{10}$/.test(sv.me)||!(Date.now()-sv.at<600000)) sv=null; }catch(e){ sv=null; }
   const me=sv?sv.me:Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');
-  const st={on:false,over:false,t0:0,left:mins*60,stamps:0,wrong:0,hints:0,got:[],sent:false,pts:0,name:'',ch:0,flags:0,chests:0,picks:0,title:-1,mdone:0,paused:0,ck:{}};
+  const st={on:false,over:false,t0:0,left:mins*60,stamps:0,wrong:0,hints:0,got:[],sent:false,pts:0,name:'',ch:0,flags:0,chests:0,picks:0,title:-1,mdone:0,paused:0,ck:{},miss:[]};
   const seeded=str=>{ let s=0; for(const ch of str) s=(s*31+ch.charCodeAt(0))>>>0; return ()=>((s=(s*1664525+1013904223)>>>0)/4294967296); };
   const rnd=seeded(room+area), rndMe=seeded(room+me), net=Room(room), uid=me+me.slice(0,5);
   const add=(n,why)=>{ st.pts=Math.max(0,st.pts+n); if(why) say(`${why} ${n>0?'+':''}${n}점`); drawBar(); };
@@ -219,8 +222,8 @@ export function init(api){
   const myLab=()=>labFill(mine,st.name,st.title,performance.now()<emoT?emo:0);
   function push(force){ if(!net||!st.name||!st.joined) return; const now=performance.now(), k=`${P.x.toFixed(1)}_${P.z.toFixed(1)}_${P.y.toFixed(1)}_${P.face.toFixed(1)}`; if(sending&&now-lastSend>3000) sending=false;   // a request that never came back must not stop the reports
     if(!force&&(sending||now-lastSend<360||((!NET||k===lastKey)&&now-lastSend<4000))) return;
-    const em=now<emoT?emo:0, meta=`${st.name}|${st.ch}|${st.title}|${em}`, body={x:+P.x.toFixed(1),z:+P.z.toFixed(1),y:+P.y.toFixed(1),f:+P.face.toFixed(1),ts:Date.now()};
-    if(fullOnly||meta!==lastMeta||now-lastFull>20000){ body.n=st.name; body.c=st.ch; body.t=st.title; body.e=em; lastFull=now; }
+    const em=now<emoT?emo:0, sc=st.over&&st.final!=null?st.final:score(), fin=st.over&&st.final!=null?1:0, meta=`${st.name}|${st.ch}|${st.title}|${em}|${sc}|${fin}`, body={x:+P.x.toFixed(1),z:+P.z.toFixed(1),y:+P.y.toFixed(1),f:+P.face.toFixed(1),ts:Date.now()};
+    if(fullOnly||meta!==lastMeta||now-lastFull>20000){ body.n=st.name; body.c=st.ch; body.t=st.title; body.e=em; body.sc=sc; body.d=st.got.length; body.fin=fin; if(fin) body.tm=st.time; lastFull=now; }
     const sent=meta; lastSend=now; lastKey=k; sending=true; net.patch('p/'+me,body).then(r=>{ if(r&&r.ok===false){ if(!('n' in body)) fullOnly=true; return; } if('n' in body) lastMeta=sent; }).catch(()=>{}).finally(()=>sending=false); }
   const gone=new Map();
   function prune(ps){ const now=performance.now(); for(const [id,o] of others) if(!ps[id]||now-o.seen>15000){ if(ps[id]) gone.set(id,o.ts); api.scene.remove(o.m); o.e.remove(); others.delete(id); }
@@ -274,9 +277,10 @@ export function init(api){
 
   // ---------- the end: review quiz, score, journal, class ranking
   const save=()=>{ try{ sessionStorage.setItem(SK,JSON.stringify({me,at:Date.now(),name:st.name,ch:st.ch,left:st.left,pts:st.pts,wrong:st.wrong,hints:st.hints,flags:st.flags,picks:st.picks,title:st.title,tset:[...(st.tset||[])],ck:st.ck,
-    got:st.got.map(p=>POI.indexOf(p)),pk:picks.filter(k=>!k.on).map(k=>k.i),hint:hunt.filter(p=>p.hint).map(p=>[POI.indexOf(p),p.hint])})); }catch(e){} };
+    got:st.got.map(p=>POI.indexOf(p)),miss:st.miss.map(p=>POI.indexOf(p)),pk:picks.filter(k=>!k.on).map(k=>k.i),hint:hunt.filter(p=>p.hint).map(p=>[POI.indexOf(p),p.hint])})); }catch(e){} };
   function resume(){ if(!sv) return; try{ for(const i of sv.got||[]){ const p=POI[i]; if(p&&!p.off&&!p.v){ p.v=true; p.e.classList.add('v'); st.got.push(p); } }
-      st.stamps=st.got.length; while(hi<hunt.length&&st.got.includes(hunt[hi])) hi++; st.mdone=M?mDone():0;
+      for(const i of sv.miss||[]){ const p=POI[i]; if(p&&!p.off&&!p.v&&!p.x){ p.x=true; if(p.e) p.e.classList.add('x'); st.miss.push(p); } }
+      st.stamps=st.got.length; while(hi<hunt.length&&(st.got.includes(hunt[hi])||hunt[hi].x)) hi++; st.mdone=M?mDone():0;
       for(const k of ['pts','wrong','hints','flags','picks','title']) if(Number.isFinite(sv[k])) st[k]=sv[k]; st.tset=new Set(sv.tset||[]); if(sv.ck&&typeof sv.ck==='object') st.ck=sv.ck; st.chests=Object.keys(st.ck).length;
       for(const [i,h] of sv.hint||[]) if(POI[i]) POI[i].hint=String(h);
       if(items){ st.m4.makeScale(0,0,0); for(const i of sv.pk||[]) if(picks[i]&&picks[i].on){ picks[i].on=false; items.setMatrixAt(i,st.m4); } items.instanceMatrix.needsUpdate=true; }
@@ -289,11 +293,11 @@ export function init(api){
     const box=el('div',{className:'gq'}), opts=p.q.slice(1).map((t,k)=>({t,ok:k===0})); for(let a=opts.length-1;a>0;a--){ const b=Math.floor(Math.random()*(a+1)); [opts[a],opts[b]]=[opts[b],opts[a]]; }
     for(const o of opts){ const b=el('button',{textContent:o.t}); b.onclick=()=>{ for(const x of box.children){ x.disabled=true; } b.className=o.ok?'ok':'no'; if(!o.ok) [...box.children].find((x,k)=>opts[k].ok).className='ok'; setTimeout(()=>review(qs,i+1,ok+(o.ok?1:0)),o.ok?900:1900); }; box.appendChild(b); }
     es.appendChild(box); end.style.display='flex'; }
-  function done(){ st.final=score(); showEnd(); upload(); }
+  function done(){ st.final=score(); showEnd(); upload(); push(true); }
   async function upload(){ if(st.sent||st.sending) return; st.sending=true; try{ st.id=await sendScore({id:uid,room,mode:`${gs}${lv}${regs.join(',')}`.slice(0,40),name:st.name||'이름없음',score:st.final,time:st.time,done:Math.min(600,st.doneN)}); st.sent=true; }catch(e){ st.fail=true; } st.sending=false; if(end.style.display==='flex'&&!st.jopen) showEnd(); }
-  function ranks(rows,meId){ const ol=el('ol',{className:'grank'}), rk=rankOf(rows), mi=rows.findIndex(r=>r.id===meId); rows.forEach((r,i)=>{ if(i>=30&&i!==mi) return; const li=el('li'); if(r.id===meId) li.className='me'; li.append(el('em',{textContent:rk[i]}),el('span',{textContent:r.name}),el('b',{textContent:r.score+'점'}),el('small',{textContent:clock(r.time)})); ol.appendChild(li); }); return ol; }
+  function ranks(rows,meId){ const ol=el('ol',{className:'grank'}), rk=rankOf(rows), mi=rows.findIndex(r=>r.id===meId); rows.forEach((r,i)=>{ if(i>=30&&i!==mi) return; const li=el('li'); if(r.id===meId) li.className='me'; if(r.live) li.classList.add('live'); li.append(el('em',{textContent:rk[i]}),el('span',{textContent:r.name}),el('b',{textContent:r.score+'점'}),el('small',{textContent:r.live?'탐방 중':clock(r.time)})); ol.appendChild(li); }); return ol; }
   async function board(box,meId){ box.textContent=''; box.appendChild(el('p',{className:'gmsg',textContent:'순위를 불러오는 중…'}));
-    try{ const rows=await loadScores(room); box.textContent=''; if(!rows.length) box.appendChild(el('p',{className:'gmsg',textContent:'아직 올라온 기록이 없어요.'})); else { const i=rows.findIndex(r=>r.id===meId); if(i>=0) box.appendChild(el('p',{className:'gmsg',textContent:`우리 반 ${rows.length}팀 가운데 ${rankOf(rows)[i]}등이에요.`})); box.appendChild(ranks(rows,meId)); } }
+    try{ let rows=[]; try{ rows=await loadScores(room); }catch(e){ if(!net) throw e; } if(net) rows=liveRows(rows,net.data.p); box.textContent=''; if(!rows.length) box.appendChild(el('p',{className:'gmsg',textContent:'아직 올라온 기록이 없어요.'})); else { const i=rows.findIndex(r=>r.id===meId); if(i>=0) box.appendChild(el('p',{className:'gmsg',textContent:`우리 반 ${rows.length}팀 가운데 ${rankOf(rows)[i]}등이에요.`})); box.appendChild(ranks(rows,meId)); } }
     catch(e){ box.textContent=''; box.appendChild(el('p',{className:'gmsg',textContent:'순위를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'})); } }
   function journal(){ st.jopen=true; es.textContent=''; es.append(el('h1',{textContent:'탐방 일지'}),el('p',{className:'sub',textContent:`${st.name} · ${area} · 다녀온 곳 ${st.got.length}곳`}));
     const ul=el('ul',{className:'gj'}); for(const p of st.got){ const li=el('li'); li.append(el('small',{textContent:`${p.c} · ${GNAME[grp(p)]}`}),el('b',{textContent:p.n}),document.createTextNode(p.d)); ul.appendChild(li); } if(!st.got.length) ul.appendChild(el('li',{textContent:'아직 도장을 받은 곳이 없어요.'})); es.appendChild(ul);
@@ -304,7 +308,7 @@ export function init(api){
     const extra=[st.flags&&`깃발 ${st.flags}개`,st.chests&&`보물 상자 ${st.chests}개`,st.picks&&`특산물 ${st.picks}개`,st.title>=0&&`칭호 ${TITLES[st.title][1]}`].filter(Boolean); if(extra.length) es.appendChild(el('p',{className:'gmsg',textContent:extra.join(' · ')}));
     const box=el('div'); es.appendChild(box);
     if(st.sent){ board(box,st.id); const re=el('button',{className:'gb2',textContent:'순위 새로 고침'}); re.onclick=()=>board(box,st.id); es.appendChild(re); }
-    else if(st.fail){ box.appendChild(el('p',{className:'gmsg',textContent:'기록을 올리지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 점수는 이 화면에 그대로 남아 있어요.'})); const re=el('button',{className:'gb2',textContent:'다시 올리기'}); re.onclick=()=>{ st.fail=false; showEnd(); upload(); }; es.appendChild(re); }
+    else if(st.fail){ box.appendChild(el('p',{className:'gmsg',textContent:'기록을 올리지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 점수는 이 화면에 그대로 남아 있어요.'})); const re=el('button',{className:'gb2',textContent:'다시 올리기'}); re.onclick=()=>{ st.fail=false; showEnd(); upload(); }; es.appendChild(re); if(net){ const b2=el('div'); es.appendChild(b2); board(b2,uid); } }
     else box.appendChild(el('p',{className:'gmsg',textContent:'기록을 올리는 중…'}));
     const jb=el('button',{className:'gb2',textContent:'탐방 일지 보기'}); jb.onclick=journal; es.appendChild(jb);
     const fr=el('button',{className:'btn',textContent:'자유롭게 더 둘러보기'}); fr.onclick=()=>end.style.display='none'; es.appendChild(fr);
@@ -329,15 +333,19 @@ export function init(api){
       drawBar(); drawPanel(); pan.style.display='flex'; },
     stamp(p){ if(!st.on) return; st.stamps++; st.got.push(p); let msg='', show=false, gain=T?100:M?20:0;
       if(M){ const d=mDone(); if(d>st.mdone){ gain+=300*(d-st.mdone); st.mdone=d; msg=d>=missions.length?'미션을 모두 마쳤어요!':`미션 ${d}개 완료!`; } }
-      if(H){ const h0=hi; while(hi<hunt.length&&st.got.includes(hunt[hi])) hi++;
-        if(hi>h0){ gain+=300*(hi-h0); msg=hi>=hunt.length?'보물을 모두 찾았어요!':'보물 발견! 다음 단서를 확인해요'; show=hi<hunt.length; } else if(!M&&!T) msg='여기는 단서의 그곳이 아니에요'; }
+      if(H){ const h0=hi; let found=0; while(hi<hunt.length&&(st.got.includes(hunt[hi])||hunt[hi].x)){ if(!hunt[hi].x) found++; hi++; }
+        if(hi>h0){ gain+=300*found; msg=hi>=hunt.length?'보물을 모두 찾았어요!':'보물 발견! 다음 단서를 확인해요'; show=hi<hunt.length; } else if(!M&&!T) msg='여기는 단서의 그곳이 아니에요'; }
       const k=mult(p); add(gain*k); if(k>1&&gain) msg=(msg?msg+' ':'')+`점수 ${k}배!`; if(msg) say(msg);
       if(net){ net.put('s/'+me,st.stamps).catch(()=>{}); if(X('f')){ const i=POI.indexOf(p); net.put('flags/'+i,{n:st.name,c:st.ch}).then(r=>{ if(r.ok){ st.flags++; add(50,'처음 찾았어요! 깃발을 꽂았어요'); retitle(); } }).catch(()=>{}); } }
       retitle();
-      if(st.got.length>=play.length||(!T&&allDone())) setTimeout(()=>finish('all'),1600);
+      if(st.got.length+st.miss.length>=play.length||(!T&&allDone())) setTimeout(()=>finish('all'),1600);
       else if(show) setTimeout(()=>{ if(st.on&&api.isOpen()){ api.closeQ(); } if(st.on){ drawPanel(); pan.style.display='flex'; } },1700);
       drawBar(); },
-    wrong(p,box,qm){ if(!st.on) return; st.wrong++; add(T?-30:-10); if(!T) return; st.lock=performance.now()+10000;
+    once:true,
+    wrong(p,box,qm){ if(!st.on) return; st.wrong++; p.x=true; if(p.e) p.e.classList.add('x'); st.miss.push(p);
+      if(H){ const h0=hi; while(hi<hunt.length&&(st.got.includes(hunt[hi])||hunt[hi].x)) hi++; if(hi>h0){ say(hi>=hunt.length?'남은 단서가 없어요':'이 보물은 놓쳤어요. 다음 단서를 확인해요'); if(hi<hunt.length) setTimeout(()=>{ if(st.on&&api.isOpen()) api.closeQ(); if(st.on){ drawPanel(); pan.style.display='flex'; } },2600); } }
+      if(st.got.length+st.miss.length>=play.length||(!T&&allDone())) setTimeout(()=>finish('all'),2600); drawBar(); return;
+      st.lock=performance.now()+10000;
       const tick=()=>{ const n=Math.ceil((st.lock-performance.now())/1000); if(n<=0){ if(qm.className==='no') qm.textContent='다시 골라 보세요.'; return; } if(qm.className==='no') qm.textContent=`아쉬워요. ${n}초 뒤에 다시 고를 수 있어요.`; setTimeout(tick,500); }; tick(); },
     canGo:c=>lv===4?c!=='대전광역시':regs.includes(c),
     locked(qm){ const n=Math.ceil(((st.lock||0)-performance.now())/1000); if(!st.on||n<=0) return false; qm.className='no'; qm.textContent=`${n}초 뒤에 다시 고를 수 있어요.`; return true; },

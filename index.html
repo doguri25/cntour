@@ -50,7 +50,7 @@ button{font-family:inherit;color:inherit}
 .lb{position:absolute;left:0;top:0;transform:translate(-50%,-100%);background:rgba(255,255,255,.92);border-radius:999px;padding:4px 10px 4px 8px;font-size:11.5px;font-weight:700;white-space:nowrap;box-shadow:0 1px 2px rgba(20,30,60,.18),0 4px 10px rgba(20,30,60,.14);will-change:transform;display:flex;align-items:center;gap:5px}
 .lb:before{content:"";width:7px;height:7px;border-radius:50%;background:#f29900;flex:none}
 .lb:after{content:"";position:absolute;left:50%;bottom:-4px;margin-left:-4px;width:8px;height:8px;background:inherit;transform:rotate(45deg);border-radius:1px}
-.lb.v{background:var(--p);color:#fff}.lb.v:before{content:"✓";background:none;width:auto;height:auto;font-size:11px;line-height:1}
+.lb.x{background:#eceff1;color:#78909c}.lb.v{background:var(--p);color:#fff}.lb.v:before{content:"✓";background:none;width:auto;height:auto;font-size:11px;line-height:1}
 .mepin{position:absolute;left:0;top:0;pointer-events:none;background:#d93025;color:#fff;font-size:13px;font-weight:900;border-radius:50% 50% 50% 0;width:30px;height:30px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.35);border:2px solid #fff;z-index:2;will-change:transform}
 .lb.tag{pointer-events:none;background:rgba(26,115,232,.92);color:#fff}.lb.tag:before{display:none}
 .lb.big{font-size:14px;padding:7px 14px;background:rgba(31,36,48,.9);color:#fff;font-weight:900;letter-spacing:.02em}.lb.big:before{display:none}
@@ -361,7 +361,7 @@ POI.forEach(p=>{ p.t[0]+=270; p.l[0]+=270; });   // the whole map moved one colu
 // ---------- block collector
 // a class game (?g=…) is played on a wide board unless the teacher switched it off (x= without 'w'): same things, twice as far apart
 const GQ=new URLSearchParams(location.search), BIG=GQ.get('wide')==='1'||(!!GQ.get('g')&&(GQ.get('x')===null||GQ.get('x').includes('w'))), WIDE=true;   // BIG: the class board (?wide=1 shows it in free play). Every board is now laid out by spreading the hand-built map.
-const NW=BIG?540:467,NH=BIG?344:297, MAPW=5*NW,MAPH=4*NH, KX=NW/270, KZ=NH/172, WF=NW/330, SEAW=WIDE?27*KX:27, SEAN=WIDE?22*KZ:22;   // tile size; the regions below were written for 270x172 tiles and are spread onto these
+const NW=BIG?756:467,NH=BIG?482:297, MAPW=5*NW,MAPH=4*NH, KX=NW/270, KZ=NH/172, WF=NW/330, SEAW=WIDE?27*KX:27, SEAN=WIDE?22*KZ:22;   // tile size; the regions below were written for 270x172 tiles and are spread onto these
 const boxes=[],studs=[]; let OX=0,OZ=0,BX=0,BZ=0,SX=0; const WATER=new Set(),LAKES=[];
 let REMAP=!WIDE; const studAt=[], RAILS=[];
 // a span on the old grid -> the new grid: things keep their place inside their tile; long things that reach the tile's far edge (roads, rivers, ground) are stretched across the new land
@@ -2528,14 +2528,15 @@ function stampIt(p){ mapDirty=true; p.v=true; p.e.classList.add('v'); visited++;
 function openQ(p){ if(modal||!p) return; if(!illust){ extra().then(()=>{ if(!modal&&cur===p) openQ(p); },()=>say('잠시 뒤에 다시 눌러 주세요')); return; } modal=p; jx=jy=0; knob.style.transform=''; for(const k in key) key[k]=false;
   shotFor=null; showPhoto(p);
   const $=id=>document.getElementById(id); $('qr').textContent=p.c; $('qh').textContent=p.n; $('qd').textContent=p.d; $('qs').style.display=p.v?'inline':'none';
-  $('stamp').classList.remove('on'); $('qn').style.display=p.v?'block':'none'; const qm=$('qm'); qm.className=''; qm.textContent=p.v?'이미 맞힌 퀴즈예요.':'알맞은 답을 골라 보세요.';
+  $('stamp').classList.remove('on'); $('qn').style.display=p.v?'block':'none'; const qm=$('qm'); qm.className=''; qm.textContent=p.v?'이미 맞힌 퀴즈예요.':p.x?'이미 한 번 푼 퀴즈예요. 다른 장소로 가 봐요.':'알맞은 답을 골라 보세요.'; if(p.x&&!p.v) qm.className='no';
   $('qt').textContent=p.q[0]; const opts=p.q.slice(1).map((t,i)=>({t,ok:i===0})); for(let i=opts.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [opts[i],opts[j]]=[opts[j],opts[i]]; }
   const box=$('qo'); box.textContent='';
   opts.forEach((o,i)=>{ const b=document.createElement('button'); const n=document.createElement('i'); n.textContent=i+1; b.appendChild(n); b.appendChild(document.createTextNode(o.t));
-    if(p.v){ b.disabled=true; if(o.ok) b.classList.add('ok'); }
-    b.onclick=()=>{ if(p.v||(GAME&&GAME.locked(qm))) return;
+    if(p.v||p.x){ b.disabled=true; if(o.ok) b.classList.add('ok'); }
+    b.onclick=()=>{ if(p.v||p.x||(GAME&&GAME.locked(qm))) return;
       if(o.ok){ b.classList.add('ok'); for(const x of box.children) x.disabled=true; stampIt(p); qm.className='ok'; qm.textContent='정답이에요! 탐방 도장을 받았어요.'; $('qs').style.display='inline'; $('qn').style.display='block'; fitQ(); $('stamp').classList.add('on');
         if(visited===POI.length) say('충청남도 완주! 도장을 모두 모았어요'); }
+      else if(GAME&&GAME.once){ b.classList.add('no'); [...box.children].forEach((x,k)=>{ x.disabled=true; if(opts[k].ok) x.classList.add('ok'); }); qm.className='no'; qm.textContent='아쉬워요. 이 장소 퀴즈는 한 번만 풀 수 있어요. 정답을 확인하고 다른 장소로 가 봐요.'; GAME.wrong(p,box,qm); fitQ(); }
       else { b.classList.add('no'); b.disabled=true; qm.className='no'; qm.textContent='아쉬워요. 다시 골라 보세요.'; if(GAME) GAME.wrong(p,box,qm); fitQ(); } };
     box.appendChild(b); });
   $('qg').textContent=p.v?'다음 · 퀴즈 다시 보기':'다음 · 퀴즈 풀기'; $('qz').classList.remove('quiz'); $('qz').classList.add('on'); fitQ(); document.getElementById('act').classList.remove('on'); }

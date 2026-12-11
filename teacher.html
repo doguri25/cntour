@@ -25,6 +25,7 @@ label.t{display:block;font-size:12.5px;font-weight:700;color:var(--sub);margin:1
 #rank{list-style:none;margin:0;padding:0}
 #rank li{display:flex;gap:12px;align-items:center;padding:11px 12px;border-radius:14px;font-size:16px;font-weight:700}
 #rank li:nth-child(odd){background:var(--bg)}
+#rank li.live small{color:#1a73e8}
 #rank li em{font-style:normal;width:30px;height:30px;border-radius:50%;background:#e8f0fe;color:var(--p);display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:14px}
 #rank li:nth-child(1) em{background:#fbbc04;color:#fff}#rank li:nth-child(2) em{background:#9aa5b1;color:#fff}#rank li:nth-child(3) em{background:#c9864a;color:#fff}
 #rank li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rank li b{color:var(--p);font-variant-numeric:tabular-nums}
@@ -57,7 +58,7 @@ body.show header,body.show .set{display:none}body.show main{grid-template-column
 </main>
 <script type="module">
 import qrcode from './qr.js';
-import {loadScores,rankOf,clock,REGIONS,areaName,modeName,EXTRAS,roomApi} from './game.js';
+import {loadScores,liveRows,rankOf,clock,REGIONS,areaName,modeName,EXTRAS,roomApi} from './game.js';
 const $=id=>document.getElementById(id), pick={lv:'3',r:['홍성군'],g:['m'],min:'15',x:EXTRAS.map(e=>e[0])};
 $('x').append(...EXTRAS.map(([k,n,d])=>{ const b=document.createElement('button'); b.dataset.v=k; b.className='on'; b.textContent=n; const sm=document.createElement('small'); sm.textContent=d; b.appendChild(sm); return b; }));
 $('r').append(...REGIONS.map(n=>{ const b=document.createElement('button'); b.dataset.v=n; b.textContent=n; if(n==='홍성군') b.className='on'; return b; }));
@@ -73,18 +74,21 @@ function make(){ room=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'A
   const u=new URL('./index.html',location.href); u.search=''; u.searchParams.set('g',pick.g.join('')); u.searchParams.set('lv',pick.lv); if(pick.lv==='3') u.searchParams.set('r',rs().join(',')); u.searchParams.set('min',pick.min); if(pick.x.length<EXTRAS.length) u.searchParams.set('x',pick.x.join('')); u.searchParams.set('room',room);
   const q=qrcode(0,'M'); q.addData(u.href); q.make(); $('qr').innerHTML=q.createSvgTag({cellSize:8,margin:2,scalable:true});
   $('sum').textContent=`${pick.lv}학년 · ${pick.lv==='3'?areaName(rs()):'충청남도'} · ${modeName(pick.g.join(''))} · ${pick.min}분`; $('code').textContent='방 코드 '+room; $('link').value=u.href;
-  history.replaceState(null,'','#'+room+'.'+encodeURIComponent($('sum').textContent)+'.'+encodeURIComponent(u.search)); $('rank').textContent=''; poll(); clearInterval(timer); timer=setInterval(poll,10000); signals(pick.lv==='3'?rs():REGIONS); }
-async function poll(){ if(!room||document.hidden) return; try{ const rows=await loadScores(room); $('st').textContent=rows.length?`${rows.length}팀이 기록을 올렸습니다. 10초마다 새로 고칩니다.`:'아직 올라온 기록이 없습니다. 10초마다 새로 고칩니다.';
-    $('rank').textContent=''; const rk=rankOf(rows); rows.forEach((r,i)=>{ const li=document.createElement('li'); for(const [t,v] of [['em',rk[i]],['span',r.name],['b',r.score+'점'],['small',clock(r.time)]]){ const e=document.createElement(t); e.textContent=v; li.appendChild(e); } $('rank').appendChild(li); }); }
-  catch(e){ $('st').textContent='순위를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'; } }
+  history.replaceState(null,'','#'+room+'.'+encodeURIComponent($('sum').textContent)+'.'+encodeURIComponent(u.search)); $('rank').textContent=''; clearInterval(timer); timer=setInterval(poll,10000); signals(pick.lv==='3'?rs():REGIONS); poll(); }
+let fsRows=[], fsOk=true, cache={};
+function draw(){ const rows=liveRows(fsRows,lastD.p,cache), done=rows.filter(r=>!r.live).length, on=rows.length-done;
+  $('st').textContent=rows.length?`${rows.length}팀 · 탐방 중 ${on}팀, 마친 팀 ${done}팀. 점수는 바뀔 때마다 바로 반영됩니다.`+(fsOk?'':' (저장된 기록은 불러오지 못해 접속 중인 태블릿 점수만 보입니다.)'):'아직 참여한 팀이 없습니다. 학생이 들어오면 바로 나타납니다.';
+  $('rank').textContent=''; const rk=rankOf(rows); rows.forEach((r,i)=>{ const li=document.createElement('li'); if(r.live) li.className='live'; for(const [t,v] of [['em',rk[i]],['span',r.name],['b',r.score+'점'],['small',r.live?'탐방 중':clock(r.time)]]){ const e=document.createElement(t); e.textContent=v; li.appendChild(e); } $('rank').appendChild(li); }); }
+function keep(){ let ch=false; for(const id in lastD.p||{}){ const o=lastD.p[id]; if(o&&typeof o.n==='string'&&Number.isFinite(+o.sc)){ const c=cache[id]; if(!c||c.sc!==o.sc||c.fin!==o.fin||c.n!==o.n){ cache[id]={n:o.n,sc:o.sc,d:o.d,fin:o.fin,tm:o.tm}; ch=true; } } } if(ch){ try{ localStorage.setItem('cntour-live-'+room,JSON.stringify(cache)); }catch(e){} } }
+async function poll(){ if(!room||document.hidden) return; try{ fsRows=await loadScores(room); fsOk=true; }catch(e){ fsOk=false; } draw(); }
 // 수업 신호: 접속 인원을 보여 주고, 모두 멈추거나 한 시·군으로 모은다
 let live=null, paused=false, lastD={}; const seen=new Map();
 function conn(){ if(!live) return; const d=lastD, now=Date.now(); let n=0; for(const id in d.p||{}){ const ts=d.p[id]&&d.p[id].ts, s=seen.get(id); if(!s||s[0]!==ts) seen.set(id,[ts,now]); if(now-seen.get(id)[1]<20000) n++; }
   const tot=Object.values(d.s||{}).reduce((a,b)=>a+(+b||0),0); $('conn').textContent=`지금 ${n}명이 접속해 있습니다. 반 전체 도장은 ${tot}개입니다.`; }
 setInterval(conn,5000);
 function signals(list){ if(live) live.close();
-  seen.clear(); lastD={}; live=roomApi(room); paused=false; $('pause').textContent='모두 멈춤'; $('pause').disabled=$('gather').disabled=false; $('gc').textContent=''; for(const n of list){ const o=document.createElement('option'); o.textContent=n; $('gc').appendChild(o); }
-  const r=live; r.on(d=>{ if(r!==live) return; lastD=d; conn(); if(d.ctl&&!!d.ctl.pause!==paused){ paused=!!d.ctl.pause; $('pause').textContent=paused?'다시 시작':'모두 멈춤'; } }); }
+  seen.clear(); lastD={}; fsRows=[]; cache={}; try{ cache=JSON.parse(localStorage.getItem('cntour-live-'+room))||{}; }catch(e){ cache={}; } live=roomApi(room); paused=false; $('pause').textContent='모두 멈춤'; $('pause').disabled=$('gather').disabled=false; $('gc').textContent=''; for(const n of list){ const o=document.createElement('option'); o.textContent=n; $('gc').appendChild(o); }
+  const r=live; r.on(d=>{ if(r!==live) return; lastD=d; conn(); keep(); draw(); if(d.ctl&&!!d.ctl.pause!==paused){ paused=!!d.ctl.pause; $('pause').textContent=paused?'다시 시작':'모두 멈춤'; } }); }
 $('pause').onclick=async()=>{ if(!live) return; const want=!paused; try{ const r=await live.patch('ctl',{pause:want}); if(!r.ok) throw 0; paused=want; $('pause').textContent=paused?'다시 시작':'모두 멈춤'; }catch(e){ $('conn').textContent='신호를 보내지 못했습니다. 인터넷 연결을 확인해 주세요.'; } };
 $('gather').onclick=async()=>{ if(!live) return; try{ const r=await live.patch('ctl',{gt:Date.now(),gc:$('gc').value}); if(!r.ok) throw 0; $('gather').textContent='불렀습니다'; setTimeout(()=>$('gather').textContent='여기로 모여라',1500); }catch(e){ $('conn').textContent='신호를 보내지 못했습니다. 인터넷 연결을 확인해 주세요.'; } };
 $('make').onclick=make;
