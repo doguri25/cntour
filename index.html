@@ -2204,7 +2204,7 @@ function tryMove(nx,nz){
 }
 function physics(dt,dx,dz){
   // sprint: about two seconds at a run, then the gauge takes about forty seconds to fill again
-  { const want=(runHeld||key.ShiftLeft||key.ShiftRight)&&!!(dx||dz); if(want&&stam>0&&(running||stam>=.25)){ running=true; stam=Math.max(0,stam-dt/2); } else { running=false; stam=Math.min(1,stam+dt/40); } }
+  { const want=(runHeld||key.ShiftLeft||key.ShiftRight)&&!!(dx||dz); if(want&&stam>0&&(running||stam>=.25)){ running=true; stam=Math.max(0,stam-dt/4); } else { running=false; stam=Math.min(1,stam+dt/32); } }
   if(dx||dz){ const sp=(BIG?12:10.4)*(running?1.9:1)*dt; if(!tryMove(P.x+dx*sp,P.z+dz*sp)){ if(!(dx&&tryMove(P.x+dx*sp,P.z))) dz&&tryMove(P.x,P.z+dz*sp); } }
   if(jumpQ){ if(P.on){ P.vy=17.5; P.on=false; P.air=1; } else if((P.air||0)<2&&!P.ride){ P.vy=15.5; P.air=2; } } jumpQ=false;   // a second press in the air jumps once more
   P.vy-=32*dt; if(P.vy<-40) P.vy=-40;

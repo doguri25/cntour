@@ -28,7 +28,7 @@ export async function loadScores(room){
   return rows.sort((a,b)=>b.score-a.score||a.time-b.time); }
 export const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 export const MODES={m:'미션 탐방',t:'도장 모으기',h:'보물찾기'};
-export const EXTRAS=[['n','동시접속','친구들 캐릭터가 한 지도에 함께 보이고 서로 밀립니다'],['o','인사','손 흔들기·박수·여기야 세 가지 (동시접속을 켜야 나옵니다)'],['f','깃발 꽂기','퀴즈를 반에서 처음 맞히면 깃발이 꽂히고 50점'],['c','함께 여는 상자','두 명이 같이 서야 열리고 둘 다 150점 (동시접속을 켜야 나옵니다)'],['g','반 전체 목표','반 도장 수를 함께 채우기'],['p','특산물 줍기','길에 떨어진 특산물 하나에 10점'],['t','칭호','많이 찾은 종류에 따라 이름 위에 칭호'],['d','마지막 1분 두 배','끝나기 1분 전부터 점수 두 배'],['e','깜짝 임무','6분마다 한 종류가 3분 동안 두 배'],['s','실시간 순위','총점 1·2·3등만 캐릭터 이름 위와 화면 위에 바로 보입니다 (수업 중에도 켜고 끌 수 있습니다)'],['r','복습 퀴즈','끝난 뒤 다녀온 곳에서 세 문제, 하나에 50점'],['w','넓은 판','장소 사이를 두 배로 벌린 지도 (25명 안팎이 함께할 때)']];
+export const EXTRAS=[['n','동시접속','친구들 캐릭터가 한 지도에 함께 보이고 서로 밀립니다'],['o','인사','손 흔들기·박수·여기야 세 가지 (동시접속을 켜야 나옵니다)'],['f','깃발 꽂기','반에서 처음 맞히면 깃발이 꽂히고 100점을 더 받습니다. 이미 깃발이 꽂힌 곳은 장소 점수가 절반입니다'],['c','함께 여는 상자','두 명이 같이 서야 열리고 둘 다 150점 (동시접속을 켜야 나옵니다)'],['g','반 전체 목표','반 도장 수를 함께 채우기'],['p','특산물 줍기','길에 떨어진 특산물 하나에 10점'],['t','칭호','많이 찾은 종류에 따라 이름 위에 칭호'],['d','마지막 1분 두 배','끝나기 1분 전부터 점수 두 배'],['e','깜짝 임무','3분마다 한 종류가 1분 30초 동안 두 배'],['q','돌발 퀴즈','1분 30초쯤마다 다녀온 곳 문제가 튀어나오고 맞히면 40점'],['s','실시간 순위','총점 1·2·3등만 캐릭터 이름 위와 화면 위에 바로 보입니다 (수업 중에도 켜고 끌 수 있습니다)'],['r','복습 퀴즈','끝난 뒤 다녀온 곳에서 세 문제, 하나에 50점'],['w','넓은 판','장소 사이를 두 배로 벌린 지도 (25명 안팎이 함께할 때)']];
 export const REGIONS=['홍성군','예산군','보령시','청양군','서산시','당진시','태안군','아산시','천안시','공주시','계룡시','논산시','부여군','서천군','금산군'];
 
 // ---------- what kind of place it is (from the picture rules): 자연 · 문화유산 · 생활
@@ -42,7 +42,7 @@ const CSS=`
 #gbar i.hot{background:#d93025}
 #gbar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #gbar b{color:var(--p);font-weight:900}
-#gpan,#gend{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(18,24,38,.32);padding:16px;z-index:7}
+#gpan,#gend,#gpq{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(18,24,38,.32);padding:16px;z-index:7}
 #gpan .sheet,#gend .sheet{padding:22px;width:min(430px,100%)}
 #gpan h3{margin:14px 0 2px;font-size:13px;color:var(--p);font-weight:700}
 #gpan h1,#gend h1{margin:0 0 4px;font-size:21px;font-weight:900}
@@ -160,7 +160,15 @@ export function init(api){
   const evb=el('div',{id:'gev'}), frz=el('div',{id:'gfrz',textContent:'선생님이 잠깐 멈췄어요. 앞을 봐 주세요.'}); document.body.append(evb,frz);
   for(const o of [pan,end,frz]) for(const ev of ['pointerdown','pointermove','wheel','touchstart','keydown','keyup']) o.addEventListener(ev,e=>e.stopPropagation());
   pan.addEventListener('click',e=>{ if(e.target===pan) pan.style.display='none'; });
-  addEventListener('keydown',e=>{ if(api_.frozen||pan.style.display==='flex'||end.style.display==='flex') e.stopPropagation(); },true);
+  const pq=el('div',{id:'gpq'}), pqs=el('div',{className:'sheet'}); pq.appendChild(pqs); document.body.appendChild(pq); let pqNext=0, pqT=0; const pqAsked=new Set();
+  function popQuiz(){ const now=performance.now(); if(!X('q')||!st.on||st.over||api_.frozen) return; if(!pqNext){ pqNext=now+75000; return; } if(now<pqNext||pq.style.display==='flex'||pan.style.display==='flex'||end.style.display==='flex'||api.isOpen()) return;
+    let pool=st.got.filter(p=>!pqAsked.has(p)); if(!pool.length){ pqAsked.clear(); pool=st.got.slice(); } if(!pool.length){ pqNext=now+20000; return; }
+    const p=pool[Math.floor(Math.random()*pool.length)]; pqAsked.add(p); pqNext=now+80000+Math.random()*30000; pqs.textContent='';
+    const box=el('div',{className:'gq'}), opts=p.q.slice(1).map((t,k)=>({t,ok:k===0})); for(let a=opts.length-1;a>0;a--){ const b=Math.floor(Math.random()*(a+1)); [opts[a],opts[b]]=[opts[b],opts[a]]; }
+    const close=()=>{ clearTimeout(pqT); pq.style.display='none'; };
+    for(const o of opts){ const b=el('button',{textContent:o.t}); b.onclick=()=>{ for(const x of box.children) x.disabled=true; b.className=o.ok?'ok':'no'; if(!o.ok) [...box.children].find((x,k)=>opts[k].ok).className='ok'; clearTimeout(pqT); if(o.ok&&st.on) add(40,'돌발 퀴즈 정답! 40점'); pqT=setTimeout(close,o.ok?900:1900); }; box.appendChild(b); }
+    pqs.append(el('h1',{textContent:'돌발 퀴즈!'}),el('p',{className:'sub',textContent:`「${p.n}」에서 배운 것 · 맞히면 40점 · 20초 안에 골라요`}),el('p',{className:'gclue',textContent:p.q[0]}),box); pq.style.display='flex'; pqT=setTimeout(close,20000); }
+  addEventListener('keydown',e=>{ if(api_.frozen||pan.style.display==='flex'||end.style.display==='flex'||pq.style.display==='flex') e.stopPropagation(); },true);
   bar.onclick=()=>{ if(st.over) showEnd(); else { drawPanel(); pan.style.display='flex'; } };
 
   // ---------- missions and treasures
@@ -196,7 +204,7 @@ export function init(api){
     return `${lv===4||regs.length>1?p.c+'에 있어요. ':''}지금 있는 곳에서 ${dir}쪽으로 ${d<60?'아주 가까워요':d<200?'조금 가면 돼요':'멀리 가야 해요'}. 이름은 ${p.n.length}글자예요.`; }
 
   // ---------- multipliers: the last minute, and the class-wide surprise (the same three minutes for everyone, counted from the room's first start)
-  let roomT0=0, skew=0; const evNow=()=>{ if(!X('e')||!roomT0) return null; const m=(Date.now()+skew-roomT0)/60000, k=Math.floor(m/6); return m>=3&&m%6>=3?['n','h','l'][k%3]:null; };
+  let roomT0=0, skew=0; const evNow=()=>{ if(!X('e')||!roomT0) return null; const m=(Date.now()+skew-roomT0)/60000, k=Math.floor(m/3); return m>=1.5&&m%3>=1.5?['n','h','l'][k%3]:null; };
   const mult=p=>(X('d')&&st.left<=60)||(evNow()&&p&&grp(p)===evNow())?2:1;
 
   const parts=()=>[M&&['미션',`${mDone()}/${missions.length}`],H&&['보물',`${hi}/${hunt.length}`],T&&['도장',st.stamps+'개']].filter(Boolean);
@@ -252,7 +260,7 @@ export function init(api){
       if(!p.e.dataset.fl){ p.e.dataset.fl='1'; p.e.textContent=`${p.n} 🚩${String(f.n||'').slice(0,6)}`; } } }
   // ---------- chests: two explorers must stand together to open one
   const chests=[]; let chestGeo=null;
-  function chestBuild(){ if(!NET||!X('c')) return; const per=lv===4?1:Math.max(2,Math.ceil(6/regs.length)); chestGeo=new THREE.BoxGeometry(1.7,1.2,1.2);
+  function chestBuild(){ if(!NET||!X('c')) return; const per=lv===4?3:Math.max(6,Math.ceil(18/regs.length)); chestGeo=new THREE.BoxGeometry(1.7,1.2,1.2);
     for(const c of inPlay){ const [x0,z0,w,d]=api.tile(c); for(let k=0;k<per;k++){ const s=api.safeSpot(x0+w*(.12+rnd()*.76),z0+d*(.14+rnd()*.72)), g=new THREE.Group(), box=new THREE.Mesh(chestGeo,new THREE.MeshStandardMaterial({color:0x9a5b2c,roughness:.6})), band=new THREE.Mesh(new THREE.BoxGeometry(1.76,.26,1.26),new THREE.MeshStandardMaterial({color:0xfbbc04,roughness:.3,metalness:.3}));
         box.position.y=.6; band.position.y=.86; g.add(box,band); g.position.set(s[0],s[1],s[2]); api.scene.add(g); chests.push({k:c+k,g,x:s[0],z:s[2],y:s[1],open:false,tried:0}); } } }
   function chestSync(ch){ for(const c of chests){ const o=ch[c.k]; if(o&&!c.open){ c.open=true; c.g.children[1].position.y=1.5; c.g.children[1].rotation.z=.5; c.g.children[0].material=new THREE.MeshStandardMaterial({color:0xc9a27c,roughness:.7}); if((o.a===me||o.b===me)&&st.on&&!st.ck[c.k]){ st.ck[c.k]=1; st.chests++; add(150,'보물 상자를 함께 열었어요!'); retitle(); } } } }
@@ -272,7 +280,7 @@ export function init(api){
     if(c.gt&&c.gt!==gatherSeen){ gatherSeen=c.gt; if(st.on&&REGIONS.includes(c.gc)&&(lv===4||regs.includes(c.gc))){ const sp=api.regionSpot(c.gc), a=rndMe()*6.28, r=3+rndMe()*7; api.closeQ(); pan.style.display='none'; api.goTo(c.gc,sp[0]+Math.cos(a)*r,sp[1]+Math.sin(a)*r); say('선생님이 불렀어요. 모두 모여요!'); } } }
   // ---------- pick-ups: what each region is known for
   let items=null; const picks=[];
-  function pickBuild(){ if(!X('p')) return; const per=lv===4?8:Math.max(8,Math.ceil(30/regs.length)), n=inPlay.length*per, r=seeded(room+'pick'+me);
+  function pickBuild(){ if(!X('p')) return; const per=lv===4?16:Math.max(16,Math.ceil(60/regs.length)), n=inPlay.length*per, r=seeded(room+'pick'+me);
     items=new THREE.InstancedMesh(new THREE.BoxGeometry(.8,.8,.8),new THREE.MeshStandardMaterial({roughness:.35}),n); const m4=new THREE.Matrix4(), col=new THREE.Color(); let i=0;
     for(const c of inPlay){ const [x0,z0,w,d]=api.tile(c), sp=SPECIAL[c]; for(let k=0;k<per;k++,i++){ const s=api.safeSpot(x0+w*(.06+r()*.88),z0+d*(.08+r()*.84)); picks.push({x:s[0],y:s[1]+.9,z:s[2],c,i,on:true}); m4.makeTranslation(s[0],s[1]+.9,s[2]); items.setMatrixAt(i,m4); items.setColorAt(i,col.setHex(sp[1])); } }
     items.frustumCulled=false; api.scene.add(items); st.m4=m4; }
@@ -320,7 +328,7 @@ export function init(api){
   let evShown=null, svN=0;
   setInterval(()=>{ prune(net.data.p||{}); if(!st.on) return; if((++svN&3)===0) save(); if(api_.frozen) return; st.left=Math.max(0,mins*60-(performance.now()-st.t0)/1000); drawBar(); if(pan.style.display==='flex'){ const s=ps.querySelector('.sub'); if(s) s.textContent=subLine(); }
     const ev=evNow(), last=X('d')&&st.left<=60, key=(ev||'')+(last?'d':''); if(key!==evShown){ evShown=key; evb.style.display=key?'block':'none'; evb.textContent=[ev&&`깜짝 임무! 지금 「${GNAME[ev]}」 장소는 점수 두 배`,last&&'마지막 1분! 점수 두 배'].filter(Boolean).join(' · '); if(ev) say(`깜짝 임무: ${GNAME[ev]} 장소 점수 두 배!`); }
-    if(st.left<=0) finish('time'); },250);
+    popQuiz(); if(st.left<=0){ pq.style.display='none'; finish('time'); } },250);
   drawBar();
   const api_={
     frozen:false,
@@ -334,12 +342,12 @@ export function init(api){
           .then(v=>{ if(v) roomT0=v; else { const now=Date.now()+skew; net.put('t0',now).then(r=>{ if(r.ok) roomT0=roomT0||now; else net.get('t0').then(x=>{ if(x) roomT0=x; }); }).catch(()=>{}); } }).catch(()=>{});
         addEventListener('pagehide',()=>{ st.joined=false; net.del('p/'+me); }); addEventListener('pageshow',e=>{ if(e.persisted) st.joined=true; }); }
       drawBar(); drawPanel(); pan.style.display='flex'; },
-    stamp(p){ if(!st.on) return; st.stamps++; st.got.push(p); let msg='', show=false, gain=T?100:M?20:0;
+    stamp(p){ if(!st.on) return; st.stamps++; st.got.push(p); const pi=POI.indexOf(p), late=!!(net&&X('f')&&net.data.flags&&net.data.flags[pi]); let msg='', show=false, gain=T?100:M?20:0; if(late){ gain=Math.round(gain/2); if(gain) msg='친구가 먼저 깃발을 꽂은 곳이라 점수는 절반이에요.'; }
       if(M){ const d=mDone(); if(d>st.mdone){ gain+=300*(d-st.mdone); st.mdone=d; msg=d>=missions.length?'미션을 모두 마쳤어요!':`미션 ${d}개 완료!`; } }
       if(H){ const h0=hi; let found=0; while(hi<hunt.length&&(st.got.includes(hunt[hi])||hunt[hi].x)){ if(!hunt[hi].x) found++; hi++; }
         if(hi>h0){ gain+=300*found; msg=hi>=hunt.length?'보물을 모두 찾았어요!':'보물 발견! 다음 단서를 확인해요'; show=hi<hunt.length; } else if(!M&&!T) msg='여기는 단서의 그곳이 아니에요'; }
       const k=mult(p); add(gain*k); if(k>1&&gain) msg=(msg?msg+' ':'')+`점수 ${k}배!`; if(msg) say(msg);
-      if(net){ net.put('s/'+me,st.stamps).catch(()=>{}); if(X('f')){ const i=POI.indexOf(p); net.put('flags/'+i,{n:st.name,c:st.ch}).then(r=>{ if(r.ok){ st.flags++; add(50,'처음 찾았어요! 깃발을 꽂았어요'); retitle(); } }).catch(()=>{}); } }
+      if(net){ net.put('s/'+me,st.stamps).catch(()=>{}); if(X('f')&&!late){ const i=pi; net.put('flags/'+i,{n:st.name,c:st.ch}).then(r=>{ if(r.ok){ st.flags++; add(100,'처음 찾았어요! 깃발을 꽂고 100점'); retitle(); } }).catch(()=>{}); } }
       retitle();
       if(st.got.length+st.miss.length>=play.length||(!T&&allDone())) setTimeout(()=>finish('all'),1600);
       else if(show) setTimeout(()=>{ if(st.on&&api.isOpen()){ api.closeQ(); } if(st.on){ drawPanel(); pan.style.display='flex'; } },1700);
