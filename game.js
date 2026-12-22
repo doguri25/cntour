@@ -1,5 +1,5 @@
 // 충청남도 블록 탐방 — class game. Loaded only when the page is opened from a game link made on teacher.html:
-//   &x=<켤 요소 글자들, 없으면 모두 켬> n 동시접속 · o 인사 · f 깃발 · c 함께 여는 상자 · g 반 목표 · p 특산물 · t 칭호 · d 마지막 1분 두 배 · e 깜짝 임무 · r 복습 퀴즈 · w 넓은 판
+//   &x=<켤 요소 글자들, 없으면 모두 켬> n 동시접속 · o 인사 · f 깃발 · c 함께 여는 상자 · g 반 목표 · p 특산물 · t 칭호 · d 마지막 1분 두 배 · e 깜짝 임무 · q 돌발 퀴즈 · s 실시간 순위 · r 복습 퀴즈 · w 넓은 판
 //   ?g=<m·t·h 가운데 하나 이상, 예: mh> (미션·도장 모으기·보물찾기) &lv=3|4 &r=<시·군 하나 이상, 쉼표로 구분, 3학년만> &min=<분> &room=<방 코드>
 // 3학년은 고른 시·군 안에서만, 4학년은 충청남도 전체에서 진행한다. 방식을 여러 개 고르면 한 판에서 함께 진행하고 점수를 더한다.
 export const FB={ projectId:'cntour-tambang', apiKey:'AIzaSyCjUNM3S4EVYirp_TvSV1D0x4y2sZFKouM' };
@@ -138,7 +138,7 @@ export function init(api){
   const add=(n,why)=>{ st.pts=Math.max(0,st.pts+n); if(why) say(`${why} ${n>0?'+':''}${n}점`); drawBar(); };
 
   // ---------- intro: name and character first
-  const how=[M&&'미션을 하나씩 마쳐요.',H&&'단서를 읽고 어떤 곳인지 찾아가 퀴즈를 맞히면 보물을 찾은 거예요.',T&&'도장을 많이 모을수록 점수가 올라가요. 퀴즈를 틀리면 10초를 기다려야 해요.',
+  const how=[M&&'미션을 하나씩 마쳐요.',H&&'단서를 읽고 어떤 곳인지 찾아가 퀴즈를 맞히면 보물을 찾은 거예요.',T&&'도장을 많이 모을수록 점수가 올라가요. 퀴즈는 장소마다 한 번만 풀 수 있어요.',
     T?`${mins}분이 지나면 끝나요.`:`모두 마치거나 ${mins}분이 지나면 끝나요.`,'멀리 갈 때는 화면을 축소해 시·군 이름을 눌러요.'].filter(Boolean).join(' ');
   const go=$('go');
   { const hero=document.querySelector('#intro .hero'); hero.querySelector('small').textContent=(lv===3?'우리 고장 ':'우리 지역 ')+area; hero.querySelector('h1').textContent=title; hero.querySelector('p').textContent=how;
@@ -158,16 +158,15 @@ export function init(api){
   const pan=el('div',{id:'gpan'}), ps=el('div',{className:'sheet'}); pan.appendChild(ps); document.body.appendChild(pan);
   const end=el('div',{id:'gend'}), es=el('div',{className:'sheet'}); end.appendChild(es); document.body.appendChild(end);
   const evb=el('div',{id:'gev'}), frz=el('div',{id:'gfrz',textContent:'선생님이 잠깐 멈췄어요. 앞을 봐 주세요.'}); document.body.append(evb,frz);
-  for(const o of [pan,end,frz]) for(const ev of ['pointerdown','pointermove','wheel','touchstart','keydown','keyup']) o.addEventListener(ev,e=>e.stopPropagation());
+  const pq=el('div',{id:'gpq'}), pqs=el('div',{className:'sheet'}); pq.appendChild(pqs); document.body.appendChild(pq); let pqNext=0, pqT=0; const pqAsked=new Set(), pqClose=()=>{ clearTimeout(pqT); pq.style.display='none'; };
+  for(const o of [pan,end,frz,pq]) for(const ev of ['pointerdown','pointermove','wheel','touchstart','keydown','keyup']) o.addEventListener(ev,e=>e.stopPropagation());
   pan.addEventListener('click',e=>{ if(e.target===pan) pan.style.display='none'; });
-  const pq=el('div',{id:'gpq'}), pqs=el('div',{className:'sheet'}); pq.appendChild(pqs); document.body.appendChild(pq); let pqNext=0, pqT=0; const pqAsked=new Set();
   function popQuiz(){ const now=performance.now(); if(!X('q')||!st.on||st.over||api_.frozen) return; if(!pqNext){ pqNext=now+75000; return; } if(now<pqNext||pq.style.display==='flex'||pan.style.display==='flex'||end.style.display==='flex'||api.isOpen()) return;
     let pool=st.got.filter(p=>!pqAsked.has(p)); if(!pool.length){ pqAsked.clear(); pool=st.got.slice(); } if(!pool.length){ pqNext=now+20000; return; }
     const p=pool[Math.floor(Math.random()*pool.length)]; pqAsked.add(p); pqNext=now+80000+Math.random()*30000; pqs.textContent='';
     const box=el('div',{className:'gq'}), opts=p.q.slice(1).map((t,k)=>({t,ok:k===0})); for(let a=opts.length-1;a>0;a--){ const b=Math.floor(Math.random()*(a+1)); [opts[a],opts[b]]=[opts[b],opts[a]]; }
-    const close=()=>{ clearTimeout(pqT); pq.style.display='none'; };
-    for(const o of opts){ const b=el('button',{textContent:o.t}); b.onclick=()=>{ for(const x of box.children) x.disabled=true; b.className=o.ok?'ok':'no'; if(!o.ok) [...box.children].find((x,k)=>opts[k].ok).className='ok'; clearTimeout(pqT); if(o.ok&&st.on) add(40,'돌발 퀴즈 정답! 40점'); pqT=setTimeout(close,o.ok?900:1900); }; box.appendChild(b); }
-    pqs.append(el('h1',{textContent:'돌발 퀴즈!'}),el('p',{className:'sub',textContent:`「${p.n}」에서 배운 것 · 맞히면 40점 · 20초 안에 골라요`}),el('p',{className:'gclue',textContent:p.q[0]}),box); pq.style.display='flex'; pqT=setTimeout(close,20000); }
+    for(const o of opts){ const b=el('button',{textContent:o.t}); b.onclick=()=>{ for(const x of box.children) x.disabled=true; b.className=o.ok?'ok':'no'; if(!o.ok) [...box.children].find((x,k)=>opts[k].ok).className='ok'; clearTimeout(pqT); if(o.ok&&st.on) add(40,'돌발 퀴즈 정답! 40점'); pqT=setTimeout(pqClose,o.ok?900:1900); }; box.appendChild(b); }
+    pqs.append(el('h1',{textContent:'돌발 퀴즈!'}),el('p',{className:'sub',textContent:`「${p.n}」에서 배운 것 · 맞히면 40점 · 20초 안에 골라요`}),el('p',{className:'gclue',textContent:p.q[0]}),box); pq.style.display='flex'; pqT=setTimeout(pqClose,20000); }
   addEventListener('keydown',e=>{ if(api_.frozen||pan.style.display==='flex'||end.style.display==='flex'||pq.style.display==='flex') e.stopPropagation(); },true);
   bar.onclick=()=>{ if(st.over) showEnd(); else { drawPanel(); pan.style.display='flex'; } };
 
@@ -196,8 +195,9 @@ export function init(api){
       // the same treasures for the whole class, but each explorer meets them in a different order (following a friend does not help)
       for(let i=hunt.length-1;i>0;i--){ const j=Math.floor(rndMe()*(i+1)); [hunt[i],hunt[j]]=[hunt[j],hunt[i]]; } } }
   const prog=m=>{ const a=st.got.filter(m.f); return Math.min(m.n,m.d?new Set(a.map(p=>p.c)).size:a.length); };
-  const mDone=()=>missions.filter(m=>prog(m)>=m.n).length, allDone=()=>(!M||mDone()>=missions.length)&&(!H||hi>=hunt.length);
-  const doneN=()=>(M?mDone():0)+(H?hi:0)+(T?st.stamps:0), score=()=>st.pts;
+  const mDone=()=>missions.filter(m=>prog(m)>=m.n).length, lost=m=>{ if(prog(m)>=m.n) return false; const a=play.filter(p=>!p.x&&m.f(p)); return (m.d?new Set(a.map(p=>p.c)).size:a.length)<m.n; }, allDone=()=>(!M||missions.every(m=>prog(m)>=m.n||lost(m)))&&(!H||hi>=hunt.length);
+  const found=()=>hunt.filter(p=>st.got.includes(p)).length;
+  const doneN=()=>(M?mDone():0)+(H?found():0)+(T?st.stamps:0), score=()=>st.pts;
   const used=()=>Math.min(mins*60,Math.round(((st.pauseAt||performance.now())-st.t0)/1000));
   function clue(p){ let s=p.d; const words=[p.n].concat(p.n.split(/[\s·()]+/).filter(w=>w.length>=2)).sort((a,b)=>b.length-a.length); for(const w of words) s=s.split(w).join('○○'); return s; }
   function hint(p){ const dx=p.t[0]-P.x, dz=p.t[1]-P.z, d=Math.hypot(dx,dz), a=Math.atan2(dx,-dz)*180/Math.PI, dir=['북','북동','동','남동','남','남서','서','북서'][Math.round(((a+360)%360)/45)%8];
@@ -207,16 +207,16 @@ export function init(api){
   let roomT0=0, skew=0; const evNow=()=>{ if(!X('e')||!roomT0) return null; const m=(Date.now()+skew-roomT0)/60000, k=Math.floor(m/3); return m>=1.5&&m%3>=1.5?['n','h','l'][k%3]:null; };
   const mult=p=>(X('d')&&st.left<=60)||(evNow()&&p&&grp(p)===evNow())?2:1;
 
-  const parts=()=>[M&&['미션',`${mDone()}/${missions.length}`],H&&['보물',`${hi}/${hunt.length}`],T&&['도장',st.stamps+'개']].filter(Boolean);
+  const parts=()=>[M&&['미션',`${mDone()}/${missions.length}`],H&&['보물',`${found()}/${hunt.length}`],T&&['도장',st.stamps+'개']].filter(Boolean);
   function drawBar(){ bt.textContent=clock(st.left); bt.className=st.left<=60&&st.on?'hot':''; if(st.over) return;
-    bs.textContent=''; parts().forEach(([k,v],i)=>{ if(i) bs.append(' · '); bs.append(k+' ',el('b',{textContent:v.replace(/\/.*|개/,'')}),v.includes('/')?' / '+v.split('/')[1]:'개'); }); bs.append(' · ',el('b',{textContent:st.pts}),'점'); if(rkOn()&&net){ rankNow(); if(rkMe<=3) bs.append(' · 지금 ',el('b',{textContent:rkMe}),'등'); } }
+    bs.textContent=''; parts().forEach(([k,v],i)=>{ if(i) bs.append(' · '); bs.append(k+' ',el('b',{textContent:v.replace(/\/.*|개/,'')}),v.includes('/')?' / '+v.split('/')[1]:'개'); }); bs.append(' · ',el('b',{textContent:st.pts}),'점'); if(rkOn()&&net){ rankNow(); if(rkMe&&rkMe<=3) bs.append(' · 지금 ',el('b',{textContent:rkMe}),'등'); } }
   const subLine=()=>`${area} · 남은 시간 ${clock(st.left)} · ${score()}점`;
   function drawPanel(){ ps.textContent=''; ps.append(el('h1',{textContent:title}),el('p',{className:'sub',textContent:subLine()}));
-    if(H){ const p=hunt[hi]; ps.appendChild(el('h3',{textContent:p?`${hi+1}번째 보물 단서`:'보물을 모두 찾았어요'}));
+    if(H){ const p=hunt[hi]; ps.appendChild(el('h3',{textContent:p?`${hi+1}번째 보물 단서`:found()>=hunt.length?'보물을 모두 찾았어요':`보물 ${hunt.length}개 가운데 ${found()}개를 찾았어요`}));
       if(p){ ps.appendChild(el('p',{className:'gclue',textContent:clue(p)}));
         if(p.hint) ps.appendChild(el('p',{className:'ghint',textContent:p.hint}));
         else { const hb=el('button',{className:'gb2',textContent:'힌트 보기 (60점 깎여요)'}); hb.onclick=()=>{ st.hints++; add(-60); p.hint=hint(p); drawPanel(); }; ps.appendChild(hb); } } }
-    if(M){ if(H||T) ps.appendChild(el('h3',{textContent:'미션'})); const ul=el('ul',{className:'gl'}); for(const m of missions){ const k=prog(m), li=el('li'); if(k>=m.n) li.className='v'; li.append(el('em',{textContent:k>=m.n?'✓':''}),el('span',{textContent:m.t}),el('small',{textContent:`${k}/${m.n}`})); ul.appendChild(li); } ps.appendChild(ul); }
+    if(M){ if(H||T) ps.appendChild(el('h3',{textContent:'미션'})); const ul=el('ul',{className:'gl'}); for(const m of missions){ const k=prog(m), li=el('li'); if(k>=m.n) li.className='v'; const no=lost(m); if(no) li.style.opacity='.55'; li.append(el('em',{textContent:k>=m.n?'✓':no?'–':''}),el('span',{textContent:m.t+(no?' (남은 장소가 모자라요)':'')}),el('small',{textContent:`${k}/${m.n}`})); ul.appendChild(li); } ps.appendChild(ul); }
     if(T){ if(M||H) ps.appendChild(el('h3',{textContent:'도장 모으기'})); ps.appendChild(el('p',{className:'gclue',textContent:`지금까지 도장 ${st.stamps}개를 모았어요. 도장 하나에 100점이에요. 틀린 횟수는 ${st.wrong}번이에요.`})); }
     const ok=el('button',{className:'btn',textContent:'계속하기'}); ok.onclick=()=>pan.style.display='none'; ps.appendChild(ok); }
 
@@ -234,9 +234,9 @@ export function init(api){
     const em=now<emoT?emo:0, sc=st.over&&st.final!=null?st.final:score(), fin=st.over&&st.final!=null?1:0, meta=`${st.name}|${st.ch}|${st.title}|${em}|${sc}|${fin}`, body={x:+P.x.toFixed(1),z:+P.z.toFixed(1),y:+P.y.toFixed(1),f:+P.face.toFixed(1),ts:Date.now()};
     if(fullOnly||meta!==lastMeta||now-lastFull>20000){ body.n=st.name; body.c=st.ch; body.t=st.title; body.e=em; body.sc=sc; body.d=st.got.length; body.fin=fin; if(fin) body.tm=st.time; lastFull=now; }
     const sent=meta; lastSend=now; lastKey=k; sending=true; net.patch('p/'+me,body).then(r=>{ if(r&&r.ok===false){ if(!('n' in body)) fullOnly=true; return; } if('n' in body) lastMeta=sent; }).catch(()=>{}).finally(()=>sending=false); }
-  let rkSig='', rkMap=new Map(), rkN=0, rkMe=0; const rkOn=()=>rkSig==='1'||(rkSig!=='0'&&X('s'));
-  function rankNow(){ const ps=(net&&net.data.p)||{}, a=[[me,score()]]; for(const id in ps){ const r=ps[id]; if(id!==me&&r&&typeof r.n==='string'&&Number.isFinite(+r.sc)) a.push([id,+r.sc]); } a.sort((x,y)=>y[1]-x[1]); rkMap=new Map(); a.forEach((v,i)=>rkMap.set(v[0],i&&a[i-1][1]===v[1]?rkMap.get(a[i-1][0]):i+1)); rkN=a.length; rkMe=rkMap.get(me); }
   const gone=new Map();
+  let rkSig='', rkMap=new Map(), rkMe=0; const rkOn=()=>rkSig==='1'||(rkSig!=='0'&&X('s'));
+  function rankNow(){ const ps=(net&&net.data.p)||{}, a=score()>0?[[me,score()]]:[]; for(const id in ps){ const r=ps[id]; if(id!==me&&r&&!gone.has(id)&&typeof r.n==='string'&&+r.sc>0) a.push([id,+r.sc]); } a.sort((x,y)=>y[1]-x[1]); rkMap=new Map(); a.forEach((v,i)=>rkMap.set(v[0],i&&a[i-1][1]===v[1]?rkMap.get(a[i-1][0]):i+1)); rkMe=rkMap.get(me)||0; }
   function prune(ps){ const now=performance.now(); for(const [id,o] of others) if(!ps[id]||now-o.seen>15000){ if(ps[id]) gone.set(id,o.ts); api.scene.remove(o.m); o.e.remove(); others.delete(id); }
     for(const id of gone.keys()) if(!ps[id]) gone.delete(id); }
   function sync(d){ const ps=d.p||{}, now=performance.now(); rankNow();
@@ -254,16 +254,17 @@ export function init(api){
   if(NET&&X('o')){ const box=el('div',{id:'gemo'}); [['👋',1],['👏',2],['여기야!',3]].forEach(([t,k])=>{ const b=el('button',{textContent:t}); if(k===3) b.className='txt'; b.onclick=()=>{ if(!st.on) return; emo=k; emoT=performance.now()+3500; myLab(); push(true); setTimeout(()=>{ myLab(); push(true); },3600); }; box.appendChild(b); }); document.body.appendChild(box); box.style.display='none'; st.emoBox=box; }
 
   // ---------- flags: the first in the class to solve a place plants a flag there
-  const flagMeshes={}, hexc=c=>api.charSpec(c).jacket;
-  function flagsSync(fl){ if(!X('f')) return; for(const i in fl){ if(flagMeshes[i]) continue; const p=POI[+i], f=fl[i]; if(!p||!f) continue; const g=new THREE.Group(), pole=new THREE.Mesh(new THREE.BoxGeometry(.18,4.2,.18),new THREE.MeshStandardMaterial({color:0xf2f2f2})), cl=new THREE.Mesh(new THREE.BoxGeometry(1.5,.95,.1),new THREE.MeshStandardMaterial({color:hexc(f.c||0)}));
-      pole.position.y=2.1; cl.position.set(.84,3.65,0); g.add(pole,cl); const s=api.safeSpot(p.t[0]+1.6,p.t[1]+1.2); g.position.set(s[0],s[1],s[2]); api.scene.add(g); flagMeshes[i]=g;
+  const flagMeshes={}, hexc=c=>api.charSpec(c).jacket, props=[], mats={}, mat=(c,o)=>mats[c]||(mats[c]=new THREE.MeshStandardMaterial(Object.assign({color:c},o))); let poleG=null, clothG=null, propT=0;
+  const propTick=()=>{ if(++propT%20) return; const c=api.camera.position; for(const g of props) g.visible=(g.position.x-c.x)**2+(g.position.z-c.z)**2<48400; };
+  function flagsSync(fl){ if(!X('f')) return; for(const i in fl){ if(flagMeshes[i]) continue; const p=POI[+i], f=fl[i]; if(!p||!f) continue; poleG=poleG||new THREE.BoxGeometry(.18,4.2,.18); clothG=clothG||new THREE.BoxGeometry(1.5,.95,.1); const g=new THREE.Group(), pole=new THREE.Mesh(poleG,mat(0xf2f2f2)), cl=new THREE.Mesh(clothG,mat(hexc(f.c||0)));
+      pole.position.y=2.1; cl.position.set(.84,3.65,0); g.add(pole,cl); const s=api.safeSpot(p.t[0]+1.6,p.t[1]+1.2); g.position.set(s[0],s[1],s[2]); api.scene.add(g); props.push(g); flagMeshes[i]=g;
       if(!p.e.dataset.fl){ p.e.dataset.fl='1'; p.e.textContent=`${p.n} 🚩${String(f.n||'').slice(0,6)}`; } } }
   // ---------- chests: two explorers must stand together to open one
   const chests=[]; let chestGeo=null;
-  function chestBuild(){ if(!NET||!X('c')) return; const per=lv===4?3:Math.max(6,Math.ceil(18/regs.length)); chestGeo=new THREE.BoxGeometry(1.7,1.2,1.2);
-    for(const c of inPlay){ const [x0,z0,w,d]=api.tile(c); for(let k=0;k<per;k++){ const s=api.safeSpot(x0+w*(.12+rnd()*.76),z0+d*(.14+rnd()*.72)), g=new THREE.Group(), box=new THREE.Mesh(chestGeo,new THREE.MeshStandardMaterial({color:0x9a5b2c,roughness:.6})), band=new THREE.Mesh(new THREE.BoxGeometry(1.76,.26,1.26),new THREE.MeshStandardMaterial({color:0xfbbc04,roughness:.3,metalness:.3}));
-        box.position.y=.6; band.position.y=.86; g.add(box,band); g.position.set(s[0],s[1],s[2]); api.scene.add(g); chests.push({k:c+k,g,x:s[0],z:s[2],y:s[1],open:false,tried:0}); } } }
-  function chestSync(ch){ for(const c of chests){ const o=ch[c.k]; if(o&&!c.open){ c.open=true; c.g.children[1].position.y=1.5; c.g.children[1].rotation.z=.5; c.g.children[0].material=new THREE.MeshStandardMaterial({color:0xc9a27c,roughness:.7}); if((o.a===me||o.b===me)&&st.on&&!st.ck[c.k]){ st.ck[c.k]=1; st.chests++; add(150,'보물 상자를 함께 열었어요!'); retitle(); } } } }
+  function chestBuild(){ if(!NET||!X('c')) return; const per=lv===4?3:Math.max(6,Math.ceil(18/regs.length)); chestGeo=new THREE.BoxGeometry(1.7,1.2,1.2); const bandG=new THREE.BoxGeometry(1.76,.26,1.26);
+    for(const c of inPlay){ const [x0,z0,w,d]=api.tile(c); for(let k=0;k<per;k++){ const s=api.safeSpot(x0+w*(.12+rnd()*.76),z0+d*(.14+rnd()*.72)), g=new THREE.Group(), box=new THREE.Mesh(chestGeo,mat(0x9a5b2c,{roughness:.6})), band=new THREE.Mesh(bandG,mat(0xfbbc04,{roughness:.3,metalness:.3}));
+        box.position.y=.6; band.position.y=.86; g.add(box,band); g.position.set(s[0],s[1],s[2]); api.scene.add(g); props.push(g); chests.push({k:c+k,g,x:s[0],z:s[2],y:s[1],open:false,tried:0}); } } }
+  function chestSync(ch){ for(const c of chests){ const o=ch[c.k]; if(o&&!c.open){ c.open=true; c.g.children[1].position.y=1.5; c.g.children[1].rotation.z=.5; c.g.children[0].material=mat(0xc9a27c,{roughness:.7}); if((o.a===me||o.b===me)&&st.on&&!st.ck[c.k]){ st.ck[c.k]=1; st.chests++; add(150,'보물 상자를 함께 열었어요!'); retitle(); } } } }
   function chestTick(){ if(!chests.length||!st.on) return; const now=performance.now(); for(const c of chests){ if(c.open||now-c.tried<1500) continue; const d=Math.hypot(P.x-c.x,P.z-c.z); if(d>4.5) continue;
       let pal=null; for(const [id,o] of others) if(Math.hypot(o.x-c.x,o.z-c.z)<4.5){ pal=id; break; }
       c.tried=now; if(pal) net.put('chests/'+c.k,{a:me,b:pal}).catch(()=>{}); else if(now-(c.said||0)>6000){ c.said=now; say(X('o')?'친구와 둘이 서야 열려요. 「여기야!」로 불러 봐요':'친구와 둘이 서야 열려요'); } } }
@@ -275,9 +276,9 @@ export function init(api){
   function confetti(){ const cs=['#ea4335','#fbbc04','#34a853','#4285f4','#ff7fb0']; for(let i=0;i<70;i++){ const c=el('div',{className:'gconf'}); c.style.left=Math.random()*100+'vw'; c.style.background=cs[i%5]; c.style.animationDelay=Math.random()*.9+'s'; document.body.appendChild(c); setTimeout(()=>c.remove(),3800); } }
   // ---------- the teacher's signals
   let gatherSeen=0;
-  function ctlSync(c){ const gp=String(c.gc||'').split('#'); c=Object.assign({},c,{gc:gp[0]}); if((gp[1]||'')!==rkSig){ rkSig=gp[1]||''; for(const o of others.values()) o.key=''; if(st.on) drawBar(); } const pz=!!c.pause; if(pz!==api_.frozen){ api_.frozen=pz; frz.style.display=pz?'flex':'none'; if(pz){ st.pauseAt=performance.now(); api.closeQ(); pan.style.display='none'; } else if(st.pauseAt){ st.t0+=performance.now()-st.pauseAt; st.pauseAt=0; } }
+  function ctlSync(c){ const gp=String(c.gc||'').split('#'); c=Object.assign({},c,{gc:gp[0]}); if((gp[1]||'')!==rkSig){ rkSig=gp[1]||''; for(const o of others.values()) o.key=''; if(st.on) drawBar(); } const pz=!!c.pause; if(pz!==api_.frozen){ api_.frozen=pz; frz.style.display=pz?'flex':'none'; if(pz){ st.pauseAt=performance.now(); api.closeQ(); pan.style.display='none'; pqClose(); } else if(st.pauseAt){ st.t0+=performance.now()-st.pauseAt; st.pauseAt=0; } }
     if(!st.ctl0){ st.ctl0=true; gatherSeen=c.gt||0; }   // a call made before this explorer joined is not followed
-    if(c.gt&&c.gt!==gatherSeen){ gatherSeen=c.gt; if(st.on&&REGIONS.includes(c.gc)&&(lv===4||regs.includes(c.gc))){ const sp=api.regionSpot(c.gc), a=rndMe()*6.28, r=3+rndMe()*7; api.closeQ(); pan.style.display='none'; api.goTo(c.gc,sp[0]+Math.cos(a)*r,sp[1]+Math.sin(a)*r); say('선생님이 불렀어요. 모두 모여요!'); } } }
+    if(c.gt&&c.gt!==gatherSeen){ gatherSeen=c.gt; if(st.on&&REGIONS.includes(c.gc)&&(lv===4||regs.includes(c.gc))){ const sp=api.regionSpot(c.gc), a=rndMe()*6.28, r=3+rndMe()*7; api.closeQ(); pan.style.display='none'; pqClose(); api.goTo(c.gc,sp[0]+Math.cos(a)*r,sp[1]+Math.sin(a)*r); say('선생님이 불렀어요. 모두 모여요!'); } } }
   // ---------- pick-ups: what each region is known for
   let items=null; const picks=[];
   function pickBuild(){ if(!X('p')) return; const per=lv===4?16:Math.max(16,Math.ceil(60/regs.length)), n=inPlay.length*per, r=seeded(room+'pick'+me);
@@ -296,8 +297,8 @@ export function init(api){
       for(const [i,h] of sv.hint||[]) if(POI[i]) POI[i].hint=String(h);
       if(items){ st.m4.makeScale(0,0,0); for(const i of sv.pk||[]) if(picks[i]&&picks[i].on){ picks[i].on=false; items.setMatrixAt(i,st.m4); } items.instanceMatrix.needsUpdate=true; }
       if(sv.left>0&&sv.left<mins*60) st.left=sv.left; api.redraw(); say('하던 탐방을 이어서 해요');
-      if(st.got.length&&(st.got.length>=play.length||(!T&&allDone()))) setTimeout(()=>finish('all'),1600); }catch(e){} sv=null; }
-  function finish(why){ if(st.over) return; try{ sessionStorage.removeItem(SK); }catch(e){} st.time=used(); st.doneN=doneN(); st.parts=parts(); st.over=true; st.on=false; drawBar(); bs.textContent='결과 보기'; pan.style.display='none'; api.closeQ(); st.why=why; evb.style.display='none'; if(st.emoBox) st.emoBox.style.display='none';
+      if(st.got.length+st.miss.length>=play.length||(st.got.length+st.miss.length&&!T&&allDone())) setTimeout(()=>finish('all'),1600); }catch(e){} sv=null; }
+  function finish(why){ if(st.over) return; try{ sessionStorage.removeItem(SK); }catch(e){} st.time=used(); st.doneN=doneN(); st.parts=parts(); st.over=true; st.on=false; drawBar(); bs.textContent='결과 보기'; pan.style.display='none'; pqClose(); api.closeQ(); st.why=why; evb.style.display='none'; if(st.emoBox) st.emoBox.style.display='none';
     const pool=st.got.filter(p=>p.q); if(X('r')&&pool.length){ for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; } review(pool.slice(0,3),0,0); } else done(); }
   function review(qs,i,ok){ es.textContent=''; if(i>=qs.length){ if(ok) st.pts+=ok*50; st.review=`${ok}/${qs.length}`; done(); return; } const p=qs[i];
     es.append(el('h1',{textContent:'복습 퀴즈'}),el('p',{className:'sub',textContent:`다녀온 곳에서 ${qs.length}문제 가운데 ${i+1}번째 · 맞히면 50점`}),el('p',{className:'gclue',textContent:p.q[0]}));
@@ -328,14 +329,14 @@ export function init(api){
   let evShown=null, svN=0;
   setInterval(()=>{ prune(net.data.p||{}); if(!st.on) return; if((++svN&3)===0) save(); if(api_.frozen) return; st.left=Math.max(0,mins*60-(performance.now()-st.t0)/1000); drawBar(); if(pan.style.display==='flex'){ const s=ps.querySelector('.sub'); if(s) s.textContent=subLine(); }
     const ev=evNow(), last=X('d')&&st.left<=60, key=(ev||'')+(last?'d':''); if(key!==evShown){ evShown=key; evb.style.display=key?'block':'none'; evb.textContent=[ev&&`깜짝 임무! 지금 「${GNAME[ev]}」 장소는 점수 두 배`,last&&'마지막 1분! 점수 두 배'].filter(Boolean).join(' · '); if(ev) say(`깜짝 임무: ${GNAME[ev]} 장소 점수 두 배!`); }
-    popQuiz(); if(st.left<=0){ pq.style.display='none'; finish('time'); } },250);
+    popQuiz(); if(st.left<=0) finish('time'); },250);
   drawBar();
   const api_={
     frozen:false,
     async start(){ if(lv===3){ const s=api.regionSpot(regs[0]); const a=Math.random()*6.28; api.goTo(regs[0],s[0]+Math.cos(a)*4,s[1]+Math.sin(a)*4); }
       try{ await api.extra(); }catch(e){ try{ await api.extra(); }catch(e2){ say('자료를 불러오지 못했어요. 새로 고침 해 주세요'); return; } }
       build(); chestBuild(); pickBuild(); resume(); st.t0=performance.now()-(mins*60-st.left)*1000; st.on=true; save(); myLab(); if(st.emoBox) st.emoBox.style.display='flex';
-      if(net){ net.on(sync); if(net.loaded) sync(net.data);
+      if(net){ let sq=0; net.on(d=>{ if(!sq) sq=setTimeout(()=>{ sq=0; sync(d); },120); }); if(net.loaded) sync(net.data);
         net.put('s/'+me,st.stamps).catch(()=>{});
         net.put('p/'+me,{x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.y.toFixed(2),f:0,n:st.name,c:st.ch,t:-1,e:0,ts:Date.now()}).catch(()=>{}).then(()=>{ st.joined=true; return net.patch('p/'+me,{ts:{'.sv':'timestamp'}}); })
           .then(r=>r.ok?r.json():null).then(v=>{ if(v&&typeof v.ts==='number') skew=v.ts-Date.now(); }).catch(()=>{}).then(()=>net.get('t0'))
@@ -345,9 +346,9 @@ export function init(api){
     stamp(p){ if(!st.on) return; st.stamps++; st.got.push(p); const pi=POI.indexOf(p), late=!!(net&&X('f')&&net.data.flags&&net.data.flags[pi]); let msg='', show=false, gain=T?100:M?20:0; if(late){ gain=Math.round(gain/2); if(gain) msg='친구가 먼저 깃발을 꽂은 곳이라 점수는 절반이에요.'; }
       if(M){ const d=mDone(); if(d>st.mdone){ gain+=300*(d-st.mdone); st.mdone=d; msg=d>=missions.length?'미션을 모두 마쳤어요!':`미션 ${d}개 완료!`; } }
       if(H){ const h0=hi; let found=0; while(hi<hunt.length&&(st.got.includes(hunt[hi])||hunt[hi].x)){ if(!hunt[hi].x) found++; hi++; }
-        if(hi>h0){ gain+=300*found; msg=hi>=hunt.length?'보물을 모두 찾았어요!':'보물 발견! 다음 단서를 확인해요'; show=hi<hunt.length; } else if(!M&&!T) msg='여기는 단서의 그곳이 아니에요'; }
+        if(hi>h0){ gain+=300*found; msg=hi<hunt.length?'보물 발견! 다음 단서를 확인해요':hunt.filter(x=>st.got.includes(x)).length>=hunt.length?'보물을 모두 찾았어요!':'마지막 보물 발견!'; show=hi<hunt.length; } else if(!M&&!T) msg='여기는 단서의 그곳이 아니에요'; }
       const k=mult(p); add(gain*k); if(k>1&&gain) msg=(msg?msg+' ':'')+`점수 ${k}배!`; if(msg) say(msg);
-      if(net){ net.put('s/'+me,st.stamps).catch(()=>{}); if(X('f')&&!late){ const i=pi; net.put('flags/'+i,{n:st.name,c:st.ch}).then(r=>{ if(r.ok){ st.flags++; add(100,'처음 찾았어요! 깃발을 꽂고 100점'); retitle(); } }).catch(()=>{}); } }
+      if(net){ net.put('s/'+me,st.stamps).catch(()=>{}); if(X('f')&&!late){ const i=pi; net.put('flags/'+i,{n:st.name,c:st.ch}).then(r=>{ if(r.ok&&st.on){ st.flags++; add(100,'처음 찾았어요! 깃발을 꽂고 100점'); retitle(); } }).catch(()=>{}); } }
       retitle();
       if(st.got.length+st.miss.length>=play.length||(!T&&allDone())) setTimeout(()=>finish('all'),1600);
       else if(show) setTimeout(()=>{ if(st.on&&api.isOpen()){ api.closeQ(); } if(st.on){ drawPanel(); pan.style.display='flex'; } },1700);
@@ -355,12 +356,10 @@ export function init(api){
     once:true,
     wrong(p,box,qm){ if(!st.on) return; st.wrong++; p.x=true; if(p.e) p.e.classList.add('x'); st.miss.push(p);
       if(H){ const h0=hi; while(hi<hunt.length&&(st.got.includes(hunt[hi])||hunt[hi].x)) hi++; if(hi>h0){ say(hi>=hunt.length?'남은 단서가 없어요':'이 보물은 놓쳤어요. 다음 단서를 확인해요'); if(hi<hunt.length) setTimeout(()=>{ if(st.on&&api.isOpen()) api.closeQ(); if(st.on){ drawPanel(); pan.style.display='flex'; } },2600); } }
-      if(st.got.length+st.miss.length>=play.length||(!T&&allDone())) setTimeout(()=>finish('all'),2600); drawBar(); return;
-      st.lock=performance.now()+10000;
-      const tick=()=>{ const n=Math.ceil((st.lock-performance.now())/1000); if(n<=0){ if(qm.className==='no') qm.textContent='다시 골라 보세요.'; return; } if(qm.className==='no') qm.textContent=`아쉬워요. ${n}초 뒤에 다시 고를 수 있어요.`; setTimeout(tick,500); }; tick(); },
+      if(st.got.length+st.miss.length>=play.length||(!T&&allDone())) setTimeout(()=>finish('all'),2600); drawBar(); },
     get pin(){ return st.on&&rkOn()&&net&&rkMe&&rkMe<=3?rkMe+'등':''; },
     canGo:c=>lv===4?c!=='대전광역시':regs.includes(c),
-    locked(qm){ const n=Math.ceil(((st.lock||0)-performance.now())/1000); if(!st.on||n<=0) return false; qm.className='no'; qm.textContent=`${n}초 뒤에 다시 고를 수 있어요.`; return true; },
+    locked:()=>false,
     // every frame while walking: friends glide to where they were last reported, bodies push apart, things nearby are checked
     tick(dt){ const k=Math.min(1,dt*9);
       for(const o of others.values()){ const mv=Math.hypot(o.tx-o.x,o.tz-o.z); if(mv>30){ o.x=o.tx; o.z=o.tz; o.y=o.ty; } else { o.x+=(o.tx-o.x)*k; o.z+=(o.tz-o.z)*k; o.y+=(o.ty-o.y)*k; } let df=o.tf-o.f; df=Math.atan2(Math.sin(df),Math.cos(df)); o.f+=df*k;
@@ -368,7 +367,7 @@ export function init(api){
         // bodies push apart instead of blocking, so nobody can wall a friend in
         if(!P.ride){ const dx=P.x-o.x, dz=P.z-o.z, d=Math.hypot(dx,dz), R=1.15; if(d<R&&Math.abs(P.y-o.y)<2.6){ const nx=d>.01?dx/d:Math.cos(o.w), nz=d>.01?dz/d:Math.sin(o.w), ps=(R-d)*.55, x2=P.x+nx*ps, z2=P.z+nz*ps; if(!api.hits(x2,P.y+.05,z2)){ P.x=x2; P.z=z2; } } } }
       if(st.name&&st.on){ place(mine,P.x,P.y+3.7,P.z); } else mine.style.display='none';
-      if(st.on||st.over) push(false);
+      propTick(); if(st.on||st.over) push(false);
       if(st.on){ chestTick(); pickTick(); } },
     get state(){ return {st,missions,hunt,hi,score:score(),done:doneN(),total:missions.length+hunt.length,room,gs,lv,regs,others,chests,picks,me,net}; }, finish };
   return api_;
