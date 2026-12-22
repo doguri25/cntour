@@ -1,7 +1,8 @@
 // 충청남도 블록 탐방 — class game. Loaded only when the page is opened from a game link made on teacher.html:
-//   &x=<켤 요소 글자들, 없으면 모두 켬> n 동시접속 · o 인사 · f 깃발 · c 함께 여는 상자 · g 반 목표 · p 특산물 · t 칭호 · d 마지막 1분 두 배 · e 깜짝 임무 · q 돌발 퀴즈 · s 실시간 순위 · r 복습 퀴즈 · w 넓은 판
+//   &x=<켤 요소 글자들, 없으면 모두 켬> n 동시접속 · o 인사 · f 깃발 · c 함께 여는 상자 · g 반 목표 · p 특산물 · t 칭호 · d 마지막 1분 두 배 · e 깜짝 임무 · q 돌발 퀴즈 · b 보물 상자(혼자) · v 마을 사람 · s 실시간 순위 · r 복습 퀴즈 · w 넓은 판
 //   ?g=<m·t·h 가운데 하나 이상, 예: mh> (미션·도장 모으기·보물찾기) &lv=3|4 &r=<시·군 하나 이상, 쉼표로 구분, 3학년만> &min=<분> &room=<방 코드>
 // 3학년은 고른 시·군 안에서만, 4학년은 충청남도 전체에서 진행한다. 방식을 여러 개 고르면 한 판에서 함께 진행하고 점수를 더한다.
+import {SPECIAL} from './special.js';
 export const FB={ projectId:'cntour-tambang', apiKey:'AIzaSyCjUNM3S4EVYirp_TvSV1D0x4y2sZFKouM' };
 export const RTDB='https://cntour-tambang-default-rtdb.asia-southeast1.firebasedatabase.app';
 const DOCS=`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents`;
@@ -28,7 +29,7 @@ export async function loadScores(room){
   return rows.sort((a,b)=>b.score-a.score||a.time-b.time); }
 export const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 export const MODES={m:'미션 탐방',t:'도장 모으기',h:'보물찾기'};
-export const EXTRAS=[['n','동시접속','친구들 캐릭터가 한 지도에 함께 보이고 서로 밀립니다'],['o','인사','손 흔들기·박수·여기야 세 가지 (동시접속을 켜야 나옵니다)'],['f','깃발 꽂기','반에서 처음 맞히면 깃발이 꽂히고 100점을 더 받습니다. 이미 깃발이 꽂힌 곳은 장소 점수가 절반입니다'],['c','함께 여는 상자','두 명이 같이 서야 열리고 둘 다 150점 (동시접속을 켜야 나옵니다)'],['g','반 전체 목표','반 도장 수를 함께 채우기'],['p','특산물 줍기','길에 떨어진 특산물 하나에 10점'],['t','칭호','많이 찾은 종류에 따라 이름 위에 칭호'],['d','마지막 1분 두 배','끝나기 1분 전부터 점수 두 배'],['e','깜짝 임무','3분마다 한 종류가 1분 30초 동안 두 배'],['q','돌발 퀴즈','1분 30초쯤마다 다녀온 곳 문제가 튀어나오고 맞히면 40점'],['s','실시간 순위','총점 1·2·3등만 캐릭터 이름 위와 화면 위에 바로 보입니다 (수업 중에도 켜고 끌 수 있습니다)'],['r','복습 퀴즈','끝난 뒤 다녀온 곳에서 세 문제, 하나에 50점'],['w','넓은 판','장소 사이를 두 배로 벌린 지도 (25명 안팎이 함께할 때)']];
+export const EXTRAS=[['n','동시접속','친구들 캐릭터가 한 지도에 함께 보이고 서로 밀립니다'],['o','인사','손 흔들기·박수·여기야 세 가지 (동시접속을 켜야 나옵니다)'],['f','깃발 꽂기','반에서 처음 맞히면 깃발이 꽂히고 100점을 더 받습니다. 이미 깃발이 꽂힌 곳은 장소 점수가 절반입니다'],['c','함께 여는 큰 상자','두 명이 같이 서야 열리고 둘 다 150점 (동시접속을 켜야 나옵니다)'],['b','보물 상자','빈 들판 곳곳에 빛기둥이 서 있는 상자. 혼자 열 수 있고 20점, 빨간 상자는 60점'],['v','마을 사람','길에서 만나면 가까운 장소를 알려 줍니다. 처음 인사하면 10점'],['g','반 전체 목표','반 도장 수를 함께 채우기'],['p','특산물 줍기','길에 떨어진 특산물 하나에 10점'],['t','칭호','많이 찾은 종류에 따라 이름 위에 칭호'],['d','마지막 1분 두 배','끝나기 1분 전부터 점수 두 배'],['e','깜짝 임무','3분마다 한 종류가 1분 30초 동안 두 배'],['q','돌발 퀴즈','1분 30초쯤마다 다녀온 곳 문제가 튀어나오고 맞히면 40점'],['s','실시간 순위','총점 1·2·3등만 캐릭터 이름 위와 화면 위에 바로 보입니다 (수업 중에도 켜고 끌 수 있습니다)'],['r','복습 퀴즈','끝난 뒤 다녀온 곳에서 세 문제, 하나에 50점'],['w','넓은 판','장소 사이를 두 배로 벌린 지도 (25명 안팎이 함께할 때)']];
 export const REGIONS=['홍성군','예산군','보령시','청양군','서산시','당진시','태안군','아산시','천안시','공주시','계룡시','논산시','부여군','서천군','금산군'];
 
 // ---------- what kind of place it is (from the picture rules): 자연 · 문화유산 · 생활
@@ -102,9 +103,6 @@ const CSS=`
 
 export const areaName=rs=>rs.length<=3?rs.join('·'):`${rs[0]} 외 ${rs.length-1}곳`;
 export const modeName=g=>[...'mht'].filter(c=>g.includes(c)).map(c=>MODES[c]).join(' + ');
-// what each region is known for: [name, colour] (picked up along the way)
-const SPECIAL={'홍성군':['한우',0x9a623c],'예산군':['사과',0xe03131],'보령시':['김',0x234d3a],'청양군':['고추',0xd62828],'서산시':['마늘',0xf3eee0],'당진시':['쌀',0xf5e6a3],'태안군':['꽃게',0xff7043],'아산시':['배',0xe6cf73],
-  '천안시':['호두',0xa9743c],'공주시':['밤',0x7a4a24],'계룡시':['기념 배지',0x2f6bff],'논산시':['딸기',0xe5383b],'부여군':['방울토마토',0xff4d3d],'서천군':['모시',0xf3efe0],'금산군':['인삼',0xe8c27a]};
 const TITLES=[['h','문화유산 박사'],['n','자연 탐험가'],['l','고장 살림꾼'],['f','깃발 대장'],['c','단짝 탐험가'],['p','특산물 수집가']];
 const GNAME={n:'자연',h:'옛 건물·유적',l:'살아가는 모습'};
 
@@ -132,7 +130,7 @@ export function init(api){
   document.head.appendChild(el('style',{textContent:CSS}));
   const SK='cntour-game'+location.search; let sv=null; try{ sv=JSON.parse(sessionStorage.getItem(SK)); if(!sv||!/^[a-z0-9]{10}$/.test(sv.me)||!(Date.now()-sv.at<600000)) sv=null; }catch(e){ sv=null; }
   const me=sv?sv.me:Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');
-  const st={on:false,over:false,t0:0,left:mins*60,stamps:0,wrong:0,hints:0,got:[],sent:false,pts:0,name:'',ch:0,flags:0,chests:0,picks:0,title:-1,mdone:0,paused:0,ck:{},miss:[]};
+  const st={on:false,over:false,t0:0,left:mins*60,stamps:0,wrong:0,hints:0,got:[],sent:false,pts:0,name:'',ch:0,flags:0,chests:0,picks:0,title:-1,mdone:0,paused:0,ck:{},miss:[],boxes:0,met:new Set()};
   const seeded=str=>{ let s=0; for(const ch of str) s=(s*31+ch.charCodeAt(0))>>>0; return ()=>((s=(s*1664525+1013904223)>>>0)/4294967296); };
   const rnd=seeded(room+area), rndMe=seeded(room+me), net=Room(room), uid=me+me.slice(0,5);
   const add=(n,why)=>{ st.pts=Math.max(0,st.pts+n); if(why) say(`${why} ${n>0?'+':''}${n}점`); drawBar(); };
@@ -261,10 +259,10 @@ export function init(api){
       if(!p.e.dataset.fl){ p.e.dataset.fl='1'; p.e.textContent=`${p.n} 🚩${String(f.n||'').slice(0,6)}`; } } }
   // ---------- chests: two explorers must stand together to open one
   const chests=[]; let chestGeo=null;
-  function chestBuild(){ if(!NET||!X('c')) return; const per=lv===4?3:Math.max(6,Math.ceil(18/regs.length)); chestGeo=new THREE.BoxGeometry(1.7,1.2,1.2); const bandG=new THREE.BoxGeometry(1.76,.26,1.26);
+  function chestBuild(){ if(!NET||!X('c')) return; const per=lv===4?4:Math.max(8,Math.ceil(28/regs.length)); chestGeo=new THREE.BoxGeometry(2.4,1.7,1.7); const bandG=new THREE.BoxGeometry(2.48,.34,1.78);
     for(const c of inPlay){ const [x0,z0,w,d]=api.tile(c); for(let k=0;k<per;k++){ const s=api.safeSpot(x0+w*(.12+rnd()*.76),z0+d*(.14+rnd()*.72)), g=new THREE.Group(), box=new THREE.Mesh(chestGeo,mat(0x9a5b2c,{roughness:.6})), band=new THREE.Mesh(bandG,mat(0xfbbc04,{roughness:.3,metalness:.3}));
-        box.position.y=.6; band.position.y=.86; g.add(box,band); g.position.set(s[0],s[1],s[2]); api.scene.add(g); props.push(g); chests.push({k:c+k,g,x:s[0],z:s[2],y:s[1],open:false,tried:0}); } } }
-  function chestSync(ch){ for(const c of chests){ const o=ch[c.k]; if(o&&!c.open){ c.open=true; c.g.children[1].position.y=1.5; c.g.children[1].rotation.z=.5; c.g.children[0].material=mat(0xc9a27c,{roughness:.7}); if((o.a===me||o.b===me)&&st.on&&!st.ck[c.k]){ st.ck[c.k]=1; st.chests++; add(150,'보물 상자를 함께 열었어요!'); retitle(); } } } }
+        box.position.y=.85; band.position.y=1.2; box.castShadow=band.castShadow=box.receiveShadow=true; g.add(box,band); g.position.set(s[0],s[1],s[2]); api.scene.add(g); props.push(g); api.life.taken.push([s[0],s[2]]); chests.push({k:c+k,g,x:s[0],z:s[2],y:s[1],open:false,tried:0}); } } }
+  function chestSync(ch){ for(const c of chests){ const o=ch[c.k]; if(o&&!c.open){ c.open=true; c.g.children[1].position.y=2.05; api.life.burst(c.x,c.y,c.z,30); c.g.children[1].rotation.z=.5; c.g.children[0].material=mat(0xc9a27c,{roughness:.7}); if((o.a===me||o.b===me)&&st.on&&!st.ck[c.k]){ st.ck[c.k]=1; st.chests++; add(150,'보물 상자를 함께 열었어요!'); retitle(); } } } }
   function chestTick(){ if(!chests.length||!st.on) return; const now=performance.now(); for(const c of chests){ if(c.open||now-c.tried<1500) continue; const d=Math.hypot(P.x-c.x,P.z-c.z); if(d>4.5) continue;
       let pal=null; for(const [id,o] of others) if(Math.hypot(o.x-c.x,o.z-c.z)<4.5){ pal=id; break; }
       c.tried=now; if(pal) net.put('chests/'+c.k,{a:me,b:pal}).catch(()=>{}); else if(now-(c.said||0)>6000){ c.said=now; say(X('o')?'친구와 둘이 서야 열려요. 「여기야!」로 불러 봐요':'친구와 둘이 서야 열려요'); } } }
@@ -281,19 +279,23 @@ export function init(api){
     if(c.gt&&c.gt!==gatherSeen){ gatherSeen=c.gt; if(st.on&&REGIONS.includes(c.gc)&&(lv===4||regs.includes(c.gc))){ const sp=api.regionSpot(c.gc), a=rndMe()*6.28, r=3+rndMe()*7; api.closeQ(); pan.style.display='none'; pqClose(); api.goTo(c.gc,sp[0]+Math.cos(a)*r,sp[1]+Math.sin(a)*r); say('선생님이 불렀어요. 모두 모여요!'); } } }
   // ---------- pick-ups: what each region is known for
   let items=null; const picks=[];
-  function pickBuild(){ if(!X('p')) return; const per=lv===4?16:Math.max(16,Math.ceil(60/regs.length)), n=inPlay.length*per, r=seeded(room+'pick'+me);
+  function pickBuild(){ if(!X('p')) return; const per=lv===4?24:Math.max(30,Math.ceil(140/regs.length)), n=inPlay.length*per, r=seeded(room+'pick'+me);
     items=new THREE.InstancedMesh(new THREE.BoxGeometry(.8,.8,.8),new THREE.MeshStandardMaterial({roughness:.35}),n); const m4=new THREE.Matrix4(), col=new THREE.Color(); let i=0;
     for(const c of inPlay){ const [x0,z0,w,d]=api.tile(c), sp=SPECIAL[c]; for(let k=0;k<per;k++,i++){ const s=api.safeSpot(x0+w*(.06+r()*.88),z0+d*(.08+r()*.84)); picks.push({x:s[0],y:s[1]+.9,z:s[2],c,i,on:true}); m4.makeTranslation(s[0],s[1]+.9,s[2]); items.setMatrixAt(i,m4); items.setColorAt(i,col.setHex(sp[1])); } }
     items.frustumCulled=false; api.scene.add(items); st.m4=m4; }
-  function pickTick(t){ if(!items||!st.on) return; for(const k of picks){ if(!k.on) continue; const dx=P.x-k.x, dz=P.z-k.z; if(dx*dx+dz*dz<2.6&&Math.abs(P.y-k.y)<3){ k.on=false; st.m4.makeScale(0,0,0); items.setMatrixAt(k.i,st.m4); items.instanceMatrix.needsUpdate=true; st.picks++; add(10*mult(null),`${k.c.slice(0,2)} ${SPECIAL[k.c][0]}`); retitle(); } } }
+  function pickTick(t){ if(!items||!st.on) return; for(const k of picks){ if(!k.on) continue; const dx=P.x-k.x, dz=P.z-k.z; if(dx*dx+dz*dz<2.6&&Math.abs(P.y-k.y)<3){ k.on=false; st.m4.makeScale(0,0,0); items.setMatrixAt(k.i,st.m4); items.instanceMatrix.needsUpdate=true; st.picks++; api.life.burst(k.x,k.y-.9,k.z,6); add(10*mult(null),`${k.c.slice(0,2)} ${SPECIAL[k.c][0]}`); retitle(); } } }
 
+  // ---------- treasure chests in the open country (everyone opens their own) and the people who live there
+  function lifeBuild(){ if(X('b')) api.life.treasure(inPlay,lv===4?18:Math.max(34,Math.ceil(80/regs.length)),room,(sv&&sv.tr)||[],c=>{ if(!st.on) return; st.boxes++; add((c.gold?60:20)*mult(null),c.gold?'빨간 보물 상자!':'보물 상자!'); });
+    if(X('v')) api.life.folk(REGIONS,c=>inPlay.includes(c)?(lv===4?14:Math.max(16,Math.ceil(34/regs.length))):4,room,q=>{ if(!st.on||st.met.has(q.i)) return; st.met.add(q.i); add(10,'마을 사람과 인사했어요'); },(p,c)=>p?play.includes(p):inPlay.includes(c)); }
   // ---------- the end: review quiz, score, journal, class ranking
   const save=()=>{ try{ sessionStorage.setItem(SK,JSON.stringify({me,at:Date.now(),name:st.name,ch:st.ch,left:st.left,pts:st.pts,wrong:st.wrong,hints:st.hints,flags:st.flags,picks:st.picks,title:st.title,tset:[...(st.tset||[])],ck:st.ck,
-    got:st.got.map(p=>POI.indexOf(p)),miss:st.miss.map(p=>POI.indexOf(p)),pk:picks.filter(k=>!k.on).map(k=>k.i),hint:hunt.filter(p=>p.hint).map(p=>[POI.indexOf(p),p.hint])})); }catch(e){} };
+    got:st.got.map(p=>POI.indexOf(p)),miss:st.miss.map(p=>POI.indexOf(p)),pk:picks.filter(k=>!k.on).map(k=>k.i),tr:api.life.chests.filter(c=>c.open).map(c=>c.i),met:[...st.met],hint:hunt.filter(p=>p.hint).map(p=>[POI.indexOf(p),p.hint])})); }catch(e){} };
   function resume(){ if(!sv) return; try{ for(const i of sv.got||[]){ const p=POI[i]; if(p&&!p.off&&!p.v){ p.v=true; p.e.classList.add('v'); st.got.push(p); } }
       for(const i of sv.miss||[]){ const p=POI[i]; if(p&&!p.off&&!p.v&&!p.x){ p.x=true; if(p.e) p.e.classList.add('x'); st.miss.push(p); } }
       st.stamps=st.got.length; while(hi<hunt.length&&(st.got.includes(hunt[hi])||hunt[hi].x)) hi++; st.mdone=M?mDone():0;
       for(const k of ['pts','wrong','hints','flags','picks','title']) if(Number.isFinite(sv[k])) st[k]=sv[k]; st.tset=new Set(sv.tset||[]); if(sv.ck&&typeof sv.ck==='object') st.ck=sv.ck; st.chests=Object.keys(st.ck).length;
+      for(const i of sv.met||[]) st.met.add(i); st.boxes=(sv.tr||[]).length;
       for(const [i,h] of sv.hint||[]) if(POI[i]) POI[i].hint=String(h);
       if(items){ st.m4.makeScale(0,0,0); for(const i of sv.pk||[]) if(picks[i]&&picks[i].on){ picks[i].on=false; items.setMatrixAt(i,st.m4); } items.instanceMatrix.needsUpdate=true; }
       if(sv.left>0&&sv.left<mins*60) st.left=sv.left; api.redraw(); say('하던 탐방을 이어서 해요');
@@ -317,7 +319,7 @@ export function init(api){
   function showEnd(){ es.textContent='';
     es.append(el('h1',{textContent:st.why==='all'?'모두 마쳤어요!':'시간이 끝났어요'}),el('p',{className:'sub',textContent:`${title} · ${area} · ${st.name}`}));
     const sc=el('div',{className:'gsc'}); for(const [k,v] of [['점수',st.final],['걸린 시간',clock(st.time)]].concat(st.parts,st.review?[['복습 퀴즈',st.review]]:[])){ const d=el('div',{textContent:k}); d.appendChild(el('b',{textContent:v})); sc.appendChild(d); } es.appendChild(sc);
-    const extra=[st.flags&&`깃발 ${st.flags}개`,st.chests&&`보물 상자 ${st.chests}개`,st.picks&&`특산물 ${st.picks}개`,st.title>=0&&`칭호 ${TITLES[st.title][1]}`].filter(Boolean); if(extra.length) es.appendChild(el('p',{className:'gmsg',textContent:extra.join(' · ')}));
+    const extra=[st.flags&&`깃발 ${st.flags}개`,st.boxes&&`보물 상자 ${st.boxes}개`,st.chests&&`함께 연 상자 ${st.chests}개`,st.met.size&&`인사한 사람 ${st.met.size}명`,st.picks&&`특산물 ${st.picks}개`,st.title>=0&&`칭호 ${TITLES[st.title][1]}`].filter(Boolean); if(extra.length) es.appendChild(el('p',{className:'gmsg',textContent:extra.join(' · ')}));
     const box=el('div'); es.appendChild(box);
     if(st.sent){ board(box,st.id); const re=el('button',{className:'gb2',textContent:'순위 새로 고침'}); re.onclick=()=>board(box,st.id); es.appendChild(re); }
     else if(st.fail){ box.appendChild(el('p',{className:'gmsg',textContent:'기록을 올리지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 점수는 이 화면에 그대로 남아 있어요.'})); const re=el('button',{className:'gb2',textContent:'다시 올리기'}); re.onclick=()=>{ st.fail=false; showEnd(); upload(); }; es.appendChild(re); if(net){ const b2=el('div'); es.appendChild(b2); board(b2,uid); } }
@@ -335,7 +337,7 @@ export function init(api){
     frozen:false,
     async start(){ if(lv===3){ const s=api.regionSpot(regs[0]); const a=Math.random()*6.28; api.goTo(regs[0],s[0]+Math.cos(a)*4,s[1]+Math.sin(a)*4); }
       try{ await api.extra(); }catch(e){ try{ await api.extra(); }catch(e2){ say('자료를 불러오지 못했어요. 새로 고침 해 주세요'); return; } }
-      build(); chestBuild(); pickBuild(); resume(); st.t0=performance.now()-(mins*60-st.left)*1000; st.on=true; save(); myLab(); if(st.emoBox) st.emoBox.style.display='flex';
+      build(); chestBuild(); pickBuild(); lifeBuild(); resume(); st.t0=performance.now()-(mins*60-st.left)*1000; st.on=true; save(); myLab(); if(st.emoBox) st.emoBox.style.display='flex';
       if(net){ let sq=0; net.on(d=>{ if(!sq) sq=setTimeout(()=>{ sq=0; sync(d); },120); }); if(net.loaded) sync(net.data);
         net.put('s/'+me,st.stamps).catch(()=>{});
         net.put('p/'+me,{x:+P.x.toFixed(2),z:+P.z.toFixed(2),y:+P.y.toFixed(2),f:0,n:st.name,c:st.ch,t:-1,e:0,ts:Date.now()}).catch(()=>{}).then(()=>{ st.joined=true; return net.patch('p/'+me,{ts:{'.sv':'timestamp'}}); })
@@ -358,15 +360,16 @@ export function init(api){
       if(H){ const h0=hi; while(hi<hunt.length&&(st.got.includes(hunt[hi])||hunt[hi].x)) hi++; if(hi>h0){ say(hi>=hunt.length?'남은 단서가 없어요':'이 보물은 놓쳤어요. 다음 단서를 확인해요'); if(hi<hunt.length) setTimeout(()=>{ if(st.on&&api.isOpen()) api.closeQ(); if(st.on){ drawPanel(); pan.style.display='flex'; } },2600); } }
       if(st.got.length+st.miss.length>=play.length||(!T&&allDone())) setTimeout(()=>finish('all'),2600); drawBar(); },
     get pin(){ return st.on&&rkOn()&&net&&rkMe&&rkMe<=3?rkMe+'등':''; },
+    get quiet(){ return api_.frozen||!st.on||pan.style.display==='flex'||end.style.display==='flex'||pq.style.display==='flex'; },
     canGo:c=>lv===4?c!=='대전광역시':regs.includes(c),
     locked:()=>false,
     // every frame while walking: friends glide to where they were last reported, bodies push apart, things nearby are checked
     tick(dt){ const k=Math.min(1,dt*9);
       for(const o of others.values()){ const mv=Math.hypot(o.tx-o.x,o.tz-o.z); if(mv>30){ o.x=o.tx; o.z=o.tz; o.y=o.ty; } else { o.x+=(o.tx-o.x)*k; o.z+=(o.tz-o.z)*k; o.y+=(o.ty-o.y)*k; } let df=o.tf-o.f; df=Math.atan2(Math.sin(df),Math.cos(df)); o.f+=df*k;
-        o.w=(o.w||0)+(mv>.08?dt*11:0); o.m.position.set(o.x,o.y+(mv>.08?Math.abs(Math.sin(o.w))*.1:0),o.z); o.m.rotation.y=o.f; place(o.e,o.x,o.y+3.7,o.z);
+        o.w=(o.w||0)+(mv>.08?dt*11:0); o.m.position.set(o.x,o.y+(mv>.08?Math.abs(Math.sin(o.w))*.08:0),o.z); o.m.rotation.y=o.f; place(o.e,o.x,o.y+4.35,o.z);
         // bodies push apart instead of blocking, so nobody can wall a friend in
-        if(!P.ride){ const dx=P.x-o.x, dz=P.z-o.z, d=Math.hypot(dx,dz), R=1.15; if(d<R&&Math.abs(P.y-o.y)<2.6){ const nx=d>.01?dx/d:Math.cos(o.w), nz=d>.01?dz/d:Math.sin(o.w), ps=(R-d)*.55, x2=P.x+nx*ps, z2=P.z+nz*ps; if(!api.hits(x2,P.y+.05,z2)){ P.x=x2; P.z=z2; } } } }
-      if(st.name&&st.on){ place(mine,P.x,P.y+3.7,P.z); } else mine.style.display='none';
+        if(!P.ride){ const dx=P.x-o.x, dz=P.z-o.z, d=Math.hypot(dx,dz), R=1.35; if(d<R&&Math.abs(P.y-o.y)<2.6){ const nx=d>.01?dx/d:Math.cos(o.w), nz=d>.01?dz/d:Math.sin(o.w), ps=(R-d)*.55, x2=P.x+nx*ps, z2=P.z+nz*ps; if(!api.hits(x2,P.y+.05,z2)){ P.x=x2; P.z=z2; } } } }
+      if(st.name&&st.on){ place(mine,P.x,P.y+4.35,P.z); } else mine.style.display='none';
       propTick(); if(st.on||st.over) push(false);
       if(st.on){ chestTick(); pickTick(); } },
     get state(){ return {st,missions,hunt,hi,score:score(),done:doneN(),total:missions.length+hunt.length,room,gs,lv,regs,others,chests,picks,me,net}; }, finish };
