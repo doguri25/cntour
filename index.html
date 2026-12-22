@@ -43,6 +43,18 @@ button{font-family:inherit;color:inherit}
 .npcb b{display:block;font-size:12.5px;color:#188038;margin-bottom:2px}
 .npcb::after{content:'';position:absolute;left:50%;bottom:-8px;width:18px;height:18px;margin-left:-9px;background:inherit;border-radius:4px;transform:rotate(45deg);z-index:-1}
 .npcb.dock::after{display:none}
+.npcb.q{pointer-events:auto;cursor:pointer;background:#fff8e1}.npcb.q b{color:#a56300}.npcb em{display:none}.npcb.q em{display:block;font-style:normal;text-align:center;background:#fbbc04;color:#3c2a00;border-radius:999px;padding:9px 18px;margin-top:9px;font-weight:900}
+#npq{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(18,24,38,.4);padding:14px;z-index:7}
+#npq .sheet{width:min(480px,100%);max-height:100%;padding:20px 20px 18px;word-break:keep-all}
+#npq .qh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+#npq .qh b{font-size:15px;color:#188038}#npq .qh i{font-style:normal;font-size:13px;font-weight:700;color:var(--p);background:#e8f0fe;border-radius:999px;padding:4px 11px;flex:none}#npq .qh i.fun{background:#fce4ec;color:#c2185b}
+#npq .qt{margin:0 0 14px;font-size:21px;line-height:1.45;font-weight:900}
+#npq .qo button{display:block;width:100%;min-height:56px;text-align:left;border:1.5px solid #d5dbe5;background:#fff;border-radius:16px;padding:12px 16px;font:inherit;font-size:18px;font-weight:700;margin:0 0 9px;cursor:pointer;color:var(--ink)}
+#npq .qo button.ok{background:#e6f4ea;border-color:#188038;color:#137333}#npq .qo button.no{background:#fce8e6;border-color:#d93025;color:#c5221f}
+#npq .lt{display:block;margin:4px auto 0;border:0;background:none;color:var(--sub);font:inherit;font-size:15px;font-weight:700;padding:10px 16px;cursor:pointer}
+#npq .re{margin:4px 0 12px;font-size:16px;line-height:1.55;border-radius:14px;padding:12px 15px;background:#f1f6ff}#npq .re.no{background:#fff7e0}
+@media (max-height:560px){#npq .sheet{padding:14px 18px 12px;width:min(640px,100%)}#npq .qt{font-size:18px;margin-bottom:8px}#npq .qo button{min-height:44px;padding:8px 14px;font-size:16px;margin-bottom:6px}#npq .lt{padding:6px}#npq .re{padding:8px 13px;margin-bottom:8px;font-size:15px}}
+#qg:disabled{opacity:.6}
 #goto{position:fixed;left:50%;top:118px;transform:translate(-50%,-14px);opacity:0;pointer-events:none;display:flex;align-items:center;gap:6px;border-radius:999px;padding:6px 6px 6px 16px;font-size:13.5px;font-weight:700;transition:opacity .2s,transform .2s;z-index:4;max-width:calc(100% - 24px)}
 #goto.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #goto span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -205,6 +217,7 @@ body #gev{white-space:normal;word-break:keep-all;line-height:1.35;max-height:cal
 <link rel="modulepreload" href="./gfx.js">
 <link rel="modulepreload" href="./life.js">
 <link rel="modulepreload" href="./special.js">
+<link rel="modulepreload" href="./riddle.js">
 <link rel="modulepreload" href="./addons/geometries/RoundedBoxGeometry.js">
 <link rel="modulepreload" href="./addons/postprocessing/EffectComposer.js">
 <link rel="modulepreload" href="./addons/postprocessing/MaskPass.js">
@@ -2064,7 +2077,7 @@ const CL=Object.entries(CO).map(([n,[x,z]])=>{ const e=document.createElement('d
 document.getElementById('tot').textContent=POI.length;
 let illust=null, kindOf=null, ART=new Set(), extraP=null, extraN=0;
 const extra=()=>extraP||(extraP=(v=>Promise.all([import('./quiz.js'+v),import('./photo.js'+v),import('./illust.js'+v),import('./ill/list.js'+v).catch(()=>({ART:[]}))]))(extraN?'?r='+extraN:'').then(([a,b,c,d])=>{ kindOf=c.kindOf; ART=new Set(d.ART); POI.forEach((p,i)=>{ p.q=a.QUIZ[i]; p.w=b.PHOTO[i]; }); illust=c.illust; }).catch(e=>{ extraP=null; extraN++; throw e; }));
-let cur=null,visited=0,modal=null;
+let cur=null,visited=0,modal=null,curN=null,curT='';
 const toast=document.getElementById('toast'); let toastT=0;
 function say(s){ toast.textContent=s; toast.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>toast.classList.remove('on'),2600); }
 function renderList(){ const done=c=>POI.filter(p=>p.c===c&&p.v).length+'/'+POI.filter(p=>p.c===c).length; document.getElementById('ul').innerHTML=['태안군','서산시','당진시','아산시','천안시','홍성군','예산군','보령시','청양군','공주시','계룡시','서천군','부여군','논산시','금산군'].map(c=>`<h3>${c} ${done(c)}</h3>`+POI.filter(p=>p.c===c).map(p=>`<li data-i="${POI.indexOf(p)}" class="${p.v?'v':''}"><em>${p.v?'✓':''}</em>${p.n}</li>`).join('')).join(''); }
@@ -2094,7 +2107,7 @@ function drawBase(){ const mc=mbc; mc.setTransform(.5,0,0,.5,0,0); mc.clearRect(
   mc.fillStyle='#8ecbf0'; for(const l of LAKES) mc.fillRect(l[0]*MS,l[1]*MS,l[2]*MS,l[3]*MS);
   mc.fillStyle='#fff'; for(const r of ROADS) mc.fillRect(r[0]*MS,r[1]*MS,Math.max(3,r[2]*MS),Math.max(3,r[3]*MS));
   mc.strokeStyle='#f29900'; mc.lineWidth=3; for(const [x,z] of TILES) mc.strokeRect(x*MS,z*MS,TW*MS,TH*MS);
-  for(const p of POI){ mc.beginPath(); mc.arc(p.m[0]*MS,p.m[1]*MS,6,0,7); mc.fillStyle=p.v?'#1a73e8':'#fff'; mc.fill(); mc.lineWidth=2.5; mc.strokeStyle=p.v?'#1a73e8':'#5f6368'; mc.stroke(); }
+  for(const p of POI){ mc.beginPath(); mc.arc(p.m[0]*MS,p.m[1]*MS,6,0,7); mc.fillStyle=p.own===1?'#188038':p.own===2?'#e8590c':p.v?'#1a73e8':'#fff'; mc.fill(); mc.lineWidth=2.5; mc.strokeStyle=p.v?'#1a73e8':'#5f6368'; mc.stroke(); }
 }
 function drawMap(){ const key=(P.x|0)+'_'+(P.z|0)+'_'+P.face.toFixed(1); if(!mapDirty&&key===mapLast) return; mapLast=key; if(mapDirty){ drawBase(); mapDirty=false; }
   mc.setTransform(1,0,0,1,0,0); mc.clearRect(0,0,mm.width,mm.height); mc.drawImage(mb,0,0); mc.scale(.5,.5);
@@ -2112,7 +2125,7 @@ function camFree(pitch,dist){ const cp=Math.cos(pitch), ux=Math.sin(cam.yaw)*cp,
 const key={}; let jumpQ=false, runHeld=false, running=false, stam=1, stamShown=-1, runShown=false;
 addEventListener('blur',()=>{ for(const k in key) key[k]=false; });
 addEventListener('keydown',e=>{ const fb=document.activeElement; if((e.code==='Enter'||e.code==='Space')&&fb&&fb.tagName==='BUTTON'&&!fb.closest('#qz,#list,#intro')){ e.preventDefault(); fb.blur(); }
-  if(modal){ if(e.code==='Escape') closeQ(); else if(e.code==='Enter'&&!e.repeat&&!document.getElementById('qz').classList.contains('quiz')) document.getElementById('qg').click(); return; } if(document.getElementById('list').style.display==='flex'){ if(e.code==='Escape') document.getElementById('list').style.display='none'; return; } if((e.code==='KeyE'||e.code==='Enter')&&cur){ if(!e.repeat) openQ(cur); return; } if(e.code==='Space'&&!key.Space) jumpQ=true; key[e.code]=true; if(e.code.startsWith('Arrow')||e.code==='Space') e.preventDefault(); }); addEventListener('keyup',e=>key[e.code]=false);
+  if(modal){ if(e.code==='Escape') closeQ(); else if(e.code==='Enter'&&!e.repeat&&!document.getElementById('qz').classList.contains('quiz')) document.getElementById('qg').click(); return; } if(document.getElementById('list').style.display==='flex'){ if(e.code==='Escape') document.getElementById('list').style.display='none'; return; } if((e.code==='KeyE'||e.code==='Enter')&&(cur||curN)){ if(!e.repeat){ if(cur) openQ(cur); else life.askFolk(curN); } return; } if(e.code==='Space'&&!key.Space) jumpQ=true; key[e.code]=true; if(e.code.startsWith('Arrow')||e.code==='Space') e.preventDefault(); }); addEventListener('keyup',e=>key[e.code]=false);
 const joy=document.getElementById('joy'),knob=joy.firstElementChild; let jx=0,jy=0,jid=null;
 function jmove(e){ const r=joy.getBoundingClientRect(); let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2); const m=Math.hypot(dx,dy),mx=r.width/2-14;
   if(m>mx){ dx*=mx/m; dy*=mx/m; } knob.style.transform=`translate(${dx}px,${dy}px)`; jx=dx/mx; jy=-dy/mx; }
@@ -2137,10 +2150,10 @@ document.getElementById('zi').onclick=()=>zoom(.72); document.getElementById('zo
 document.getElementById('zall').onclick=()=>{ if(cam.want>200){ cam.want=17; } else { cam.want=overD; cam.yaw=0; cam.pitch=.95; } };
 document.getElementById('home').onclick=()=>{ P.x=SPOS[0]; P.z=SPOS[1]; P.y=G*S+.5; P.vy=0; P.ride=null; say('출발 지점으로 돌아왔어요'); };
 document.getElementById('go').onclick=()=>{ document.getElementById('intro').style.display='none'; started=true; cam.want=17; cam.pitch=.8; if(GAMEP) GAMEP.then(g=>g.start()); else freeLife(); };
-let lifeOn=false; function freeLife(){ if(lifeOn) return; lifeOn=true; const R=Object.keys(CO); life.treasure(R,14,'자유',null,(c,n)=>say(`${c.gold?'빨간 보물 상자':'보물 상자'}를 열었어요! 지금까지 ${n}개`)); life.folk(R,()=>13,'자유'); }
+let lifeOn=false; function freeLife(){ if(lifeOn) return; lifeOn=true; const R=Object.keys(CO); life.treasure(R,36,'자유',null,(c,n)=>{ if(!c.gold&&Math.random()<.2){ say('꽝! 개구리가 튀어나왔어요'); return false; } say(`${c.gold?'빨간 보물 상자':'보물 상자'}를 열었어요! 지금까지 ${n}개`); }); life.folk(R,()=>28,'자유'); life.quiz('자유'+Math.random(),null,0,()=>''); }
 // ---------- game link (?g=…): the class game made by the teacher's page. Places outside the game's area are switched off (p.off)
-const life=initLife({scene,camera,cam,P,POI,topAt,greens:GREENS,hits:(x,y,z)=>hits(x,y,z),charSpec,say,lbBox,MW,MH,uTime:BU.uTime,lite:LITE,free:!GQ.get('g'),tile:c=>{ const t=CO[c]; return [t[0]*S,t[1]*S,TW*S,TH*S]; }});
-let GAME=null; const GAMEP=new URLSearchParams(location.search).get('g')?import('./game.js').then(m=>(GAME=m.init({POI,S,P,say,THREE,scene,camera,cam,makeAvatar:v=>life.avatar(v),life,charSpec,setChar:v=>dress(charSpec(v)),hits:(x,y,z)=>hits(x,y,z),safeSpot:(x,z)=>safeSpot(x,z),lbBox,tile:c=>{ const t=CO[c]; return [t[0]*S,t[1]*S,TW*S,TH*S]; },isOpen:()=>!!modal,goTo:(n,x,z)=>goTo(n,x,z),regionSpot:c=>regionSpot(c),extra:()=>extra(),kind:p=>kindOf(p)[0],closeQ:()=>closeQ(),redraw(){ mapDirty=true; }}))).catch(e=>{ console.error(e); say('게임을 불러오지 못했어요. 자유 탐방으로 시작해요'); return {start(){ freeLife(); }}; }):null;
+const life=initLife({scene,camera,cam,P,POI,topAt,greens:GREENS,hits:(x,y,z)=>hits(x,y,z),charSpec,say,lbBox,MW,MH,uTime:BU.uTime,lite:LITE,still(){ jx=jy=0; knob.style.transform=''; for(const k in key) key[k]=false; },dragged:()=>lbDrag>8,free:!GQ.get('g'),tile:c=>{ const t=CO[c]; return [t[0]*S,t[1]*S,TW*S,TH*S]; }});
+let GAME=null; const GAMEP=new URLSearchParams(location.search).get('g')?import('./game.js').then(m=>(GAME=m.init({POI,S,P,say,THREE,scene,camera,cam,makeAvatar:v=>life.avatar(v),life,charSpec,setChar:v=>dress(charSpec(v)),hits:(x,y,z)=>hits(x,y,z),safeSpot:(x,z)=>safeSpot(x,z),lbBox,tile:c=>{ const t=CO[c]; return [t[0]*S,t[1]*S,TW*S,TH*S]; },isOpen:()=>!!modal||life.asking,sheet:()=>landBtn(),goTo:(n,x,z)=>goTo(n,x,z),regionSpot:c=>regionSpot(c),extra:()=>extra(),kind:p=>kindOf(p)[0],closeQ:()=>{ closeQ(); life.closeQuiz(); },redraw(){ mapDirty=true; }}))).catch(e=>{ console.error(e); say('게임을 불러오지 못했어요. 자유 탐방으로 시작해요'); return {start(){ freeLife(); }}; }):null;
 
 // ---------- sky traffic: block clouds drifting east and aeroplanes crossing the map
 const CLN=46, CLP=[[0,0,0,9,2,5],[1.5,1.7,.8,5,1.6,3.4],[4.6,-1.1,1.4,6,1.3,3.2],[-3.2,.3,1,4.6,1.4,3]];
@@ -2484,7 +2497,7 @@ function tick(){
   moveTraffic(dt); moveSky(dt);
   // input
   let ix=jx+(key.KeyD||key.ArrowRight?1:0)-(key.KeyA||key.ArrowLeft?1:0), iy=jy+(key.KeyW||key.ArrowUp?1:0)-(key.KeyS||key.ArrowDown?1:0);
-  if(modal||(GAME&&GAME.frozen)){ ix=iy=0; jumpQ=false; }
+  if(modal||life.asking||(GAME&&GAME.frozen)){ ix=iy=0; jumpQ=false; }
   const im=Math.hypot(ix,iy); let moving=false,dx=0,dz=0;
   if(started&&im>.12){ const k=Math.min(1,im)/im; ix*=k; iy*=k; const sn=Math.sin(cam.yaw),cs=Math.cos(cam.yaw); dx=cs*ix-sn*iy; dz=-sn*ix-cs*iy;
     let df=Math.atan2(dx,dz)-P.face; df=Math.atan2(Math.sin(df),Math.cos(df)); P.face+=df*Math.min(1,dt*12); moving=true; }
@@ -2534,8 +2547,10 @@ function tick(){
     let show=false; if(!wide&&Math.abs(p.l[0]-cam.tx)<lim&&Math.abs(p.l[2]-cam.tz)<lim){ v3.set(p.l[0],p.l[1],p.l[2]); const cd=v3.distanceTo(camera.position); v3.project(camera);
       show=v3.z<1&&v3.z>-1&&Math.abs(v3.x)<1.15&&Math.abs(v3.y)<1.15&&cd<lim; }
     if(show){ p.on=true; p.e.style.display=''; p.e.style.transform=`translate(${((v3.x+1)/2*innerWidth).toFixed(1)}px,${((1-v3.y)/2*innerHeight).toFixed(1)}px) translate(-50%,-100%)`; } else if(p.on!==false){ p.on=false; p.e.style.display='none'; } }
-  if(near!==cur){ cur=near; const ab=document.getElementById('act');
-    if(near){ document.getElementById('an').textContent=near.n; document.getElementById('as').textContent=near.v?'도장 받은 곳 · 다시 보기':'살펴보기'; ab.classList.toggle('done',!!near.v); ab.classList.add('on'); }
+  const npc=near?null:life.offer, tg=near&&GAME&&GAME.landTag?GAME.landTag(near):'';
+  if(near!==cur||npc!==curN||tg!==curT){ cur=near; curN=npc; curT=tg; const ab=document.getElementById('act');
+    if(near){ document.getElementById('an').textContent=near.n; document.getElementById('as').textContent=tg||(near.v?'도장 받은 곳 · 다시 보기':'살펴보기'); ab.classList.toggle('done',tg?near.own===1:!!near.v); ab.classList.add('on'); }
+    else if(npc){ document.getElementById('an').textContent='퀴즈 풀기'; document.getElementById('as').textContent=life.nameOf(npc); ab.classList.remove('done'); ab.classList.add('on'); }
     else ab.classList.remove('on'); }
   if(frame%6===0) drawMap();
   requestAnimationFrame(tick);
@@ -2586,7 +2601,7 @@ function showPhoto(p){ const pic=document.getElementById('qpic'), img=document.g
 let shotFor=null;
 document.getElementById('qsw').onclick=()=>{ const on=document.getElementById('qpic').classList.toggle('blk'); if(on&&modal&&shotFor!==modal){ shot(modal); shotFor=modal; } picLabel(); };
 function stampIt(p){ mapDirty=true; p.v=true; p.e.classList.add('v'); visited++; document.getElementById('n').textContent=visited; document.getElementById('ring').style.setProperty('--pg',(visited/POI.length*100).toFixed(1));
-  if(cur===p){ document.getElementById('as').textContent='도장 받은 곳 · 다시 보기'; document.getElementById('act').classList.add('done'); } if(GAME) GAME.stamp(p); }
+  if(cur===p&&!curT){ document.getElementById('as').textContent='도장 받은 곳 · 다시 보기'; document.getElementById('act').classList.add('done'); } if(GAME) GAME.stamp(p); }
 function openQ(p){ if(modal||!p) return; if(!illust){ extra().then(()=>{ if(!modal&&cur===p) openQ(p); },()=>say('잠시 뒤에 다시 눌러 주세요')); return; } modal=p; jx=jy=0; knob.style.transform=''; for(const k in key) key[k]=false;
   shotFor=null; showPhoto(p);
   const $=id=>document.getElementById(id); $('qr').textContent=p.c; $('qh').textContent=p.n; $('qd').textContent=p.d; $('qs').style.display=p.v?'inline':'none';
@@ -2601,13 +2616,15 @@ function openQ(p){ if(modal||!p) return; if(!illust){ extra().then(()=>{ if(!mod
       else if(GAME&&GAME.once){ b.classList.add('no'); [...box.children].forEach((x,k)=>{ x.disabled=true; if(opts[k].ok) x.classList.add('ok'); }); qm.className='no'; qm.textContent='아쉬워요. 이 장소 퀴즈는 한 번만 풀 수 있어요. 정답을 확인하고 다른 장소로 가 봐요.'; GAME.wrong(p,box,qm); fitQ(); }
       else { b.classList.add('no'); b.disabled=true; qm.className='no'; qm.textContent='아쉬워요. 다시 골라 보세요.'; if(GAME) GAME.wrong(p,box,qm); fitQ(); } };
     box.appendChild(b); });
-  $('qg').textContent=p.v?'다음 · 퀴즈 다시 보기':'다음 · 퀴즈 풀기'; $('qz').classList.remove('quiz'); $('qz').classList.add('on'); fitQ(); document.getElementById('act').classList.remove('on'); }
+  $('qg').textContent=p.v?'다음 · 퀴즈 다시 보기':'다음 · 퀴즈 풀기'; landBtn(); $('qz').classList.remove('quiz'); $('qz').classList.add('on'); fitQ(); document.getElementById('act').classList.remove('on'); }
 function closeQ(){ if(!modal) return; modal=null; document.getElementById('qz').classList.remove('on'); if(cur) document.getElementById('act').classList.add('on'); }
-document.getElementById('act').addEventListener('click',()=>openQ(cur));
+document.getElementById('act').addEventListener('click',()=>{ if(cur) openQ(cur); else if(curN) life.askFolk(curN); });
+// taking land: the button under the description says whether this place can be won right now
+function landBtn(){ const L=modal&&GAME&&GAME.land?GAME.land(modal):null, b=document.getElementById('qg'); if(!L){ if(b.disabled) b.disabled=false; return; } if(b.textContent!==L.t) b.textContent=L.t; b.disabled=!L.ok; }
 function fitQ(){ const sh=document.getElementById('qz').firstElementChild; sh.classList.remove('c1','c2'); sh.style.zoom='';
   const over=()=>sh.scrollHeight>sh.clientHeight+1; if(over()) sh.classList.add('c1'); if(over()) sh.classList.add('c2'); if(over()) sh.style.zoom=Math.max(.6,(sh.clientHeight-2)/sh.scrollHeight).toFixed(3); }
 addEventListener('resize',()=>{ if(modal) fitQ(); });
-document.getElementById('qg').onclick=()=>{ document.getElementById('qz').classList.add('quiz'); fitQ(); };
+document.getElementById('qg').onclick=()=>{ const L=modal&&GAME&&GAME.land?GAME.land(modal):null; if(L){ if(!L.ok) return; if(L.again){ const p=modal; closeQ(); GAME.retake(p); return; } } document.getElementById('qz').classList.add('quiz'); fitQ(); };
 document.getElementById('qbk').onclick=()=>{ document.getElementById('qz').classList.remove('quiz'); fitQ(); };
 document.getElementById('qx').onclick=closeQ; document.getElementById('qn').onclick=closeQ;
 { const qz=document.getElementById('qz'); let qzDown=false; qz.addEventListener('pointerdown',e=>{ qzDown=e.target===qz; }); qz.addEventListener('click',e=>{ if(qzDown&&e.target===qz) closeQ(); qzDown=false; }); }

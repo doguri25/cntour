@@ -43,7 +43,8 @@ body.show header,body.show .set{display:none}body.show main{grid-template-column
   <label class="t">게임 방식 (여러 개를 고르면 한 판에서 함께 진행합니다)</label><div class="seg" id="g">
     <button data-v="m" class="on">미션 탐방<small>정해진 미션을 모두 마치기</small></button>
     <button data-v="t">도장 모으기<small>시간 안에 도장 많이 받기</small></button>
-    <button data-v="h">보물찾기<small>단서를 읽고 그곳 찾아가기</small></button></div>
+    <button data-v="h">보물찾기<small>단서를 읽고 그곳 찾아가기</small></button>
+    <button data-v="z">땅 뺏기<small>퀴즈로 깃발 꽂기, 친구 땅도 뺏기</small></button></div>
   <label class="t">제한 시간</label><div class="seg" id="min"><button data-v="5">5분</button><button data-v="10">10분</button><button data-v="15" class="on">15분</button><button data-v="20">20분</button><button data-v="30">30분</button></div>
   <label class="t">게임 요소 (켜고 끌 수 있습니다. 처음에는 두세 개만 켜는 것을 권합니다)</label><div class="seg" id="x"></div>
   <p class="note" id="scope"></p>
@@ -68,7 +69,8 @@ for(const k of ['lv','min']) $(k).addEventListener('click',e=>{ const b=e.target
 for(const k of ['r','g','x']) $(k).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const v=b.dataset.v, a=pick[k], i=a.indexOf(v); if(i<0) a.push(v); else if(a.length>1||k==='x') a.splice(i,1); for(const x of $(k).children) x.classList.toggle('on',a.includes(x.dataset.v)); note(); });
 const rs=()=>REGIONS.filter(n=>pick.r.includes(n));
 function note(){ $('rw').style.display=pick.lv==='3'?'':'none';
-  $('scope').textContent=pick.lv==='3'?`3학년은 ${rs().join('·')} 안의 장소만 이름표와 퀴즈가 나옵니다. 다른 시·군은 걸어가 볼 수는 있지만 문제로 나오지 않습니다.`+(pick.g.length>1?' 고른 방식의 점수는 모두 더해집니다.':''):'4학년은 충청남도 15개 시·군 전체가 문제로 나옵니다.'+(pick.g.length>1?' 고른 방식의 점수는 모두 더해집니다.':''); }
+  $('scope').textContent=pick.lv==='3'?`3학년은 ${rs().join('·')} 안의 장소만 이름표와 퀴즈가 나옵니다. 다른 시·군은 걸어가 볼 수는 있지만 문제로 나오지 않습니다.`+(pick.g.length>1?' 고른 방식의 점수는 모두 더해집니다.':''):'4학년은 충청남도 15개 시·군 전체가 문제로 나옵니다.'+(pick.g.length>1?' 고른 방식의 점수는 모두 더해집니다.':'');
+  if(pick.g.includes('z')) $('scope').textContent+=' 땅 뺏기는 깃발이 꽂힌 땅을 갖고 있는 동안만 하나에 100점입니다. 뺏기면 100점이 함께 넘어가고, 새로 꽂은 깃발은 60초 동안 지켜집니다.'; }
 note();
 let room=null, timer=null;
 function make(){ room=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');
@@ -100,7 +102,7 @@ $('copy').onclick=async()=>{ if(!$('link').value) return; try{ await navigator.c
 $('big').onclick=()=>{ const on=document.body.classList.toggle('show'); $('big').textContent=on?'설정으로 돌아가기':'순위표 크게 보기'; };
 // reopening the page keeps the same game (the room is kept in the address)
 if(location.hash.length>1){ const [rm,sum,qs]=location.hash.slice(1).split('.'); if(/^[A-Z0-9]{6}$/.test(rm)&&qs){ room=rm; const u=new URL('./index.html',location.href); u.search=decodeURIComponent(qs);
-    const q=qrcode(0,'M'); q.addData(u.href); q.make(); $('qr').innerHTML=q.createSvgTag({cellSize:8,margin:2,scalable:true}); $('sum').textContent=decodeURIComponent(sum); $('code').textContent='방 코드 '+room; $('link').value=u.href; poll(); timer=setInterval(poll,10000); const rr=(u.searchParams.get('r')||'').split(',').filter(n=>REGIONS.includes(n)), sp=u.searchParams, gg=[...(sp.get('g')||'')].filter(c=>'mth'.includes(c));
+    const q=qrcode(0,'M'); q.addData(u.href); q.make(); $('qr').innerHTML=q.createSvgTag({cellSize:8,margin:2,scalable:true}); $('sum').textContent=decodeURIComponent(sum); $('code').textContent='방 코드 '+room; $('link').value=u.href; poll(); timer=setInterval(poll,10000); const rr=(u.searchParams.get('r')||'').split(',').filter(n=>REGIONS.includes(n)), sp=u.searchParams, gg=[...(sp.get('g')||'')].filter(c=>'mthz'.includes(c));
     pick.lv=sp.get('lv')==='4'?'4':'3'; if(rr.length) pick.r=rr; if(gg.length) pick.g=gg; if(sp.get('min')) pick.min=sp.get('min'); if(sp.get('x')!==null) pick.x=[...sp.get('x')];
     for(const k of ['lv','min']) for(const x of $(k).children) x.classList.toggle('on',x.dataset.v===pick[k]);
     for(const k of ['r','g','x']) for(const x of $(k).children) x.classList.toggle('on',pick[k].includes(x.dataset.v));
